@@ -502,22 +502,34 @@
       const session = await loadDigitModel();
       const result = new Array(81).fill("0");
       const unsure = [];
+      lastOcrSamples = {};
       if (jobs.length) {
         const batch = new Float32Array(jobs.length * 28 * 28);
         jobs.forEach((j, i) => batch.set(digitInput(j), i * 28 * 28));
         const input = new ort.Tensor("float32", batch, [jobs.length, 1, 28, 28]);
         const out = await session.run({ input });
         const logits = out.logits.data;
+        const embeds = out.embed ? out.embed.data : null;
         jobs.forEach((j, i) => {
           // 確率がいちばん高い数字を答えにし、2番目との差が小さいときは「要確認」の印を付ける
-          let b1 = -1, b2 = -1, d1 = 0;
           const probs = [];
           let mx = -Infinity;
           for (let k = 0; k < 9; k++) mx = Math.max(mx, logits[i * 9 + k]);
           let sum = 0;
           for (let k = 0; k < 9; k++) { probs[k] = Math.exp(logits[i * 9 + k] - mx); sum += probs[k]; }
+          for (let k = 0; k < 9; k++) probs[k] /= sum;
+          let finalProbs = probs;
+          if (embeds) {
+            const emb = Array.from(embeds.slice(i * 96, i * 96 + 96));
+            // 手書き学習用に特徴ベクトルを控えておく（登録完了時に正解と一緒に覚える）
+            lastOcrSamples[j.r + "," + j.c] = emb;
+            // 書き手が選ばれていて学習済みなら、その人の字の特徴も判定に加える
+            const adjusted = writerAdjust(emb, probs);
+            if (adjusted) finalProbs = adjusted;
+          }
+          let b1 = -1, b2 = -1, d1 = 0;
           for (let k = 0; k < 9; k++) {
-            const p = probs[k] / sum;
+            const p = finalProbs[k];
             if (p > b1) { b2 = b1; b1 = p; d1 = k; } else if (p > b2) b2 = p;
           }
           result[j.r * 9 + j.c] = String(d1 + 1);
@@ -538,9 +550,11 @@
       });
       for (const j of unsure) cellAt(j.r, j.c).classList.add("ocr-unsure");
       markConflicts();
+      const writerProfile = writerActiveProfile();
       photoStatus.textContent = `${n} マスを読み取りました` + (miss ? `（読めなかったマスが ${miss} か所あります）` : "") + "。"
         + (unsure.length ? `オレンジの枠の ${unsure.length} マスは読み取りに自信がありません。特に写真とよく見比べてください。` : "")
-        + "間違いがあれば直してから「問題登録完了」を押してください。";
+        + "間違いがあれば直してから「問題登録完了」を押してください。"
+        + (writerProfile && n ? `登録が完了すると、この字を書き手「${writerProfile.name}」の特徴として覚えます。` : "");
       if (unsure.length) photoStatus.classList.add("warn");
     } catch (e) {
       photoStatus.classList.add("err");

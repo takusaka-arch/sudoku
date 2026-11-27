@@ -346,6 +346,7 @@
     const list = loadAll().filter((p) => p.name !== name && p.name !== currentName);
     list.push({ name, givens: digits, saved: new Date().toISOString() });
     const ok = saveAll(list);
+    writerHarvest();   // 写真で読んだ問題なら、書き手の字の特徴を覚える（04a-writer.js）
     currentName = name;
     givens.forEach((c) => {
       c.classList.add("given");
