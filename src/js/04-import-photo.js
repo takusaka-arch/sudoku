@@ -412,14 +412,32 @@
         dig.width = bw; dig.height = bh;
         const dctx = dig.getContext("2d");
         const im = dctx.createImageData(bw, bh);
+        const inkVals = [];
         for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) {
-          const v = gray[(by0 + y) * N + bx0 + x] < thr ? 0 : 255;
+          const g = gray[(by0 + y) * N + bx0 + x];
+          const v = g < thr ? 0 : 255;
+          if (!v) inkVals.push(g);
           const o = (y * bw + x) * 4;
           im.data[o] = im.data[o + 1] = im.data[o + 2] = v;
           im.data[o + 3] = 255;
         }
         dctx.putImageData(im, 0, 0);
-        jobs.push({ r, c, dig, bw, bh });
+        // このマスの「紙の明るさ」と「文字の濃さ」の差（コントラスト）を測る
+        const region = [];
+        for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) region.push(gray[y * N + x]);
+        region.sort((a, b) => a - b);
+        inkVals.sort((a, b) => a - b);
+        const paper = region[Math.floor(region.length * 0.85)];
+        const contrast = paper - inkVals[Math.floor(inkVals.length / 2)];
+        jobs.push({ r, c, dig, bw, bh, contrast });
+      }
+      // 薄い鉛筆メモなどを拾わないよう、コントラストの弱いマスを空きマス扱いにする。
+      // 盤全体が薄い（全部鉛筆書きなど）場合は、基準を全体の濃さに合わせて緩める
+      if (jobs.length) {
+        const cs = jobs.map((j) => j.contrast).sort((a, b) => a - b);
+        const med = cs[Math.floor(cs.length / 2)];
+        const gate = med >= 130 ? 100 : med * 0.55;
+        for (let i = jobs.length - 1; i >= 0; i--) if (jobs[i].contrast < gate) jobs.splice(i, 1);
       }
       // 数字専用のAIモデルで全マスをまとめて読む（端末の中で処理する）
       photoStatus.textContent = "AIモデルで読み取り中です…";
