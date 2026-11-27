@@ -393,30 +393,88 @@
         const v = wB * (gray.length - wB) * (mB - mF) ** 2;
         if (v > best) { best = v; thr = t; }
       }
-      // 各マスの中央に文字があるか調べ、あれば数字だけを切り出す
+      // 盤の罫線を消す。変換後の画像では罫線がきっかり100px間隔の位置にあるとは
+      // 限らないので、「文字」の画素を縦横に合計した山から罫線の位置を探して消す
+      const clean = new Uint8Array(N * N);
+      for (let i = 0; i < N * N; i++) clean[i] = gray[i] < thr ? 1 : 0;
+      const findBands = (profile) => {
+        const bands = [];
+        for (let m = 0; m < 10; m++) {
+          const center = m * 100;
+          const lo = Math.max(0, center - 12), hi = Math.min(N - 1, center + 12);
+          let peak = lo;
+          for (let i = lo; i <= hi; i++) if (profile[i] > profile[peak]) peak = i;
+          if (profile[peak] < 700) continue;
+          let a = peak, b = peak;
+          while (a > 0 && profile[a - 1] >= 450) a--;
+          while (b < N - 1 && profile[b + 1] >= 450) b++;
+          bands.push([Math.max(0, a - 1), Math.min(N - 1, b + 1)]);
+        }
+        return bands;
+      };
+      const colProfile = new Array(N).fill(0), rowProfile = new Array(N).fill(0);
+      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+        if (clean[y * N + x]) { colProfile[x]++; rowProfile[y]++; }
+      }
+      for (const [a, b] of findBands(colProfile)) for (let y = 0; y < N; y++) for (let x = a; x <= b; x++) clean[y * N + x] = 0;
+      for (const [a, b] of findBands(rowProfile)) for (let x = 0; x < N; x++) for (let y = a; y <= b; y++) clean[y * N + x] = 0;
+      // 各マスに文字があるか調べ、あれば数字だけを切り出す。
+      // 数字がマスいっぱいに書かれていることもあるので、調べる範囲はマスの92%。
+      // 罫線の残りや小さなゴミは、つながった画素の塊（連結成分）ごとに取り除く
       const jobs = [];
       for (let r = 0; r < 9; r++) for (let c = 0; c < 9; c++) {
-        const x0 = Math.round(c * CS + CS * 0.15), x1 = Math.round(c * CS + CS * 0.85);
-        const y0 = Math.round(r * CS + CS * 0.15), y1 = Math.round(r * CS + CS * 0.85);
-        let n = 0, bx0 = 1e9, by0 = 1e9, bx1 = -1, by1 = -1;
-        for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
-          if (gray[y * N + x] < thr) {
-            n++;
-            if (x < bx0) bx0 = x; if (x > bx1) bx1 = x;
-            if (y < by0) by0 = y; if (y > by1) by1 = y;
+        const x0 = Math.round(c * CS + CS * 0.04), x1 = Math.round(c * CS + CS * 0.96);
+        const y0 = Math.round(r * CS + CS * 0.04), y1 = Math.round(r * CS + CS * 0.96);
+        const WW = x1 - x0;
+        const lab = new Int32Array(WW * WW).fill(-1);
+        const comps = [];
+        for (let y = 0; y < WW; y++) for (let x = 0; x < WW; x++) {
+          if (!clean[(y0 + y) * N + x0 + x] || lab[y * WW + x] >= 0) continue;
+          const id = comps.length;
+          let area = 0, cx0 = 1e9, cy0 = 1e9, cx1 = -1, cy1 = -1;
+          const stack = [[x, y]];
+          lab[y * WW + x] = id;
+          while (stack.length) {
+            const [px, py] = stack.pop();
+            area++;
+            if (px < cx0) cx0 = px; if (px > cx1) cx1 = px;
+            if (py < cy0) cy0 = py; if (py > cy1) cy1 = py;
+            for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+              const nx = px + dx, ny = py + dy;
+              if (nx < 0 || ny < 0 || nx >= WW || ny >= WW) continue;
+              if (!clean[(y0 + ny) * N + x0 + nx] || lab[ny * WW + nx] >= 0) continue;
+              lab[ny * WW + nx] = id;
+              stack.push([nx, ny]);
+            }
           }
+          comps.push({ id, area, cx0, cy0, cx1, cy1 });
         }
-        if (n < (x1 - x0) * (y1 - y0) * 0.04 || by1 - by0 < CS * 0.25) continue;
+        const usable = comps.filter((cp) => {
+          const cw = cp.cx1 - cp.cx0 + 1, ch = cp.cy1 - cp.cy0 + 1;
+          const touches = cp.cx0 === 0 || cp.cy0 === 0 || cp.cx1 === WW - 1 || cp.cy1 === WW - 1;
+          const lineLike = touches && ((cw > WW * 0.6 && ch <= WW * 0.12) || (ch > WW * 0.6 && cw <= WW * 0.12));
+          return !lineLike;
+        });
+        if (!usable.length) continue;
+        const amax = Math.max(...usable.map((cp) => cp.area));
+        const keep = new Set(usable.filter((cp) => cp.area >= amax * 0.3).map((cp) => cp.id));
+        let n = 0, bx0 = 1e9, by0 = 1e9, bx1 = -1, by1 = -1;
+        const inkVals = [];
+        for (let y = 0; y < WW; y++) for (let x = 0; x < WW; x++) {
+          if (!keep.has(lab[y * WW + x])) continue;
+          n++;
+          inkVals.push(gray[(y0 + y) * N + x0 + x]);
+          if (x < bx0) bx0 = x; if (x > bx1) bx1 = x;
+          if (y < by0) by0 = y; if (y > by1) by1 = y;
+        }
+        if (n < WW * WW * 0.02 || by1 - by0 < CS * 0.25) continue;
         const bw = bx1 - bx0 + 1, bh = by1 - by0 + 1;
         const dig = document.createElement("canvas");
         dig.width = bw; dig.height = bh;
         const dctx = dig.getContext("2d");
         const im = dctx.createImageData(bw, bh);
-        const inkVals = [];
         for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) {
-          const g = gray[(by0 + y) * N + bx0 + x];
-          const v = g < thr ? 0 : 255;
-          if (!v) inkVals.push(g);
+          const v = keep.has(lab[(by0 + y) * WW + bx0 + x]) ? 0 : 255;
           const o = (y * bw + x) * 4;
           im.data[o] = im.data[o + 1] = im.data[o + 2] = v;
           im.data[o + 3] = 255;
