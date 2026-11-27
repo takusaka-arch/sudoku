@@ -887,7 +887,7 @@ body.path-open { overflow: hidden; }
   </div>
   <div class="ctx" id="ctx" role="menu" hidden></div>
   <aside class="side">
-  <div class="head"><h1>数独回答支援アプリ <small class="ver">ver.270</small><button type="button" class="btn sub small home-btn help-btn" id="tut-open" aria-label="使い方"><svg class="help-ico" viewBox="0 0 20 20" aria-hidden="true"><defs><linearGradient id="help-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5aa0e6"/><stop offset="1" stop-color="#2f6fb5"/></linearGradient></defs><circle cx="10" cy="10" r="9" fill="url(#help-g)" stroke="#245a94" stroke-width="1"/><path d="M7.4 7.6a2.6 2.6 0 1 1 3.7 2.4c-.7.3-1.1.8-1.1 1.6v.4" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round"/><circle cx="10" cy="14.6" r="1.15" fill="#fff"/></svg></button></h1><div class="head-btns"><button type="button" class="btn sub small home-btn" id="home-btn" aria-label="ホーム（最初の画面）へ" hidden>🏠</button><button type="button" class="btn sub small home-btn" id="set-btn" aria-label="設定" hidden>⚙️</button></div></div>
+  <div class="head"><h1>数独回答支援アプリ <small class="ver">ver.271</small><button type="button" class="btn sub small home-btn help-btn" id="tut-open" aria-label="使い方"><svg class="help-ico" viewBox="0 0 20 20" aria-hidden="true"><defs><linearGradient id="help-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5aa0e6"/><stop offset="1" stop-color="#2f6fb5"/></linearGradient></defs><circle cx="10" cy="10" r="9" fill="url(#help-g)" stroke="#245a94" stroke-width="1"/><path d="M7.4 7.6a2.6 2.6 0 1 1 3.7 2.4c-.7.3-1.1.8-1.1 1.6v.4" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round"/><circle cx="10" cy="14.6" r="1.15" fill="#fff"/></svg></button></h1><div class="head-btns"><button type="button" class="btn sub small home-btn" id="home-btn" aria-label="ホーム（最初の画面）へ" hidden>🏠</button><button type="button" class="btn sub small home-btn" id="set-btn" aria-label="設定" hidden>⚙️</button></div></div>
   <section class="start" id="start" data-page="home">
     <div class="home-menu p-home">
       <button type="button" class="home-big" id="go-make"><span class="hb-icon" aria-hidden="true">✏️</span><span class="hb-text">問題を作る・登録する<small>自分で作る・自動で作る・修正する・ファイルを読み込む</small></span></button>
@@ -2826,6 +2826,7 @@ body.path-open { overflow: hidden; }
       const result = new Array(81).fill("0");
       const unsure = [];
       lastOcrSamples = {};
+      lastRescued = 0;
       if (jobs.length) {
         const batch = new Float32Array(jobs.length * 28 * 28);
         jobs.forEach((j, i) => batch.set(digitInput(j), i * 28 * 28));
@@ -2833,31 +2834,49 @@ body.path-open { overflow: hidden; }
         const out = await session.run({ input });
         const logits = out.logits.data;
         const embeds = out.embed ? out.embed.data : null;
+        // まずCNNだけで全マスを読む
         jobs.forEach((j, i) => {
-          // 確率がいちばん高い数字を答えにし、2番目との差が小さいときは「要確認」の印を付ける
           const probs = [];
           let mx = -Infinity;
           for (let k = 0; k < 9; k++) mx = Math.max(mx, logits[i * 9 + k]);
           let sum = 0;
           for (let k = 0; k < 9; k++) { probs[k] = Math.exp(logits[i * 9 + k] - mx); sum += probs[k]; }
           for (let k = 0; k < 9; k++) probs[k] /= sum;
-          let finalProbs = probs;
+          j.probs = probs;
           if (embeds) {
-            const emb = Array.from(embeds.slice(i * 96, i * 96 + 96));
+            j.embed = Array.from(embeds.slice(i * 96, i * 96 + 96));
             // 手書き学習用に特徴ベクトルを控えておく（登録完了時に正解と一緒に覚える）
-            lastOcrSamples[j.r + "," + j.c] = emb;
-            // 書き手が選ばれていて学習済みなら、その人の字の特徴も判定に加える
-            const adjusted = writerAdjust(emb, probs);
+            lastOcrSamples[j.r + "," + j.c] = j.embed;
+          }
+        });
+        // 盤内で自信を持って読めたマスから、その盤のフォントの原型を作る。
+        // 書き手プロファイルの原型があれば、両方を合わせて補正する
+        const fontProtos = embeds ? boardFontPrototypes(jobs) : {};
+        const protos = mergeProtos(writerPrototypes(writerActiveProfile()), fontProtos);
+        let rescued = 0;
+        jobs.forEach((j) => {
+          // 確率がいちばん高い数字を答えにし、2番目との差が小さいときは「要確認」の印を付ける
+          let finalProbs = j.probs;
+          if (j.embed) {
+            const adjusted = protosAdjust(j.embed, j.probs, protos);
             if (adjusted) finalProbs = adjusted;
           }
-          let b1 = -1, b2 = -1, d1 = 0;
-          for (let k = 0; k < 9; k++) {
-            const p = finalProbs[k];
-            if (p > b1) { b2 = b1; b1 = p; d1 = k; } else if (p > b2) b2 = p;
-          }
-          result[j.r * 9 + j.c] = String(d1 + 1);
-          if (b1 < 0.9 || b1 - b2 < 0.3) unsure.push(j);
+          const top = (ps) => {
+            let b1 = -1, b2 = -1, d1 = 0;
+            for (let k = 0; k < 9; k++) {
+              const p = ps[k];
+              if (p > b1) { b2 = b1; b1 = p; d1 = k; } else if (p > b2) b2 = p;
+            }
+            return { b1, b2, d1 };
+          };
+          const before = top(j.probs);
+          const after = top(finalProbs);
+          result[j.r * 9 + j.c] = String(after.d1 + 1);
+          const unsureNow = after.b1 < 0.9 || after.b1 - after.b2 < 0.3;
+          if (unsureNow) unsure.push(j);
+          else if (before.b1 < 0.9 || before.b1 - before.b2 < 0.3) rescued++;
         });
+        lastRescued = rescued;
       }
       const miss = 0;
       if (board.dataset.mode !== "register") return;
@@ -2877,6 +2896,7 @@ body.path-open { overflow: hidden; }
       photoStatus.textContent = `${n} マスを読み取りました` + (miss ? `（読めなかったマスが ${miss} か所あります）` : "") + "。"
         + (unsure.length ? `オレンジの枠の ${unsure.length} マスは読み取りに自信がありません。特に写真とよく見比べてください。` : "")
         + "間違いがあれば直してから「問題登録完了」を押してください。"
+        + (lastRescued ? `${lastRescued} マスは、盤のほかの数字から推定したフォントで読み直しました。` : "")
         + (writerProfile && n ? `登録が完了すると、この字を書き手「${writerProfile.name}」の特徴として覚えます。` : "");
       if (unsure.length) photoStatus.classList.add("warn");
     } catch (e) {
@@ -2926,6 +2946,7 @@ body.path-open { overflow: hidden; }
   const WRITER_LAMBDA = 2.5;   // 原型への近さをどれだけ強く反映するか（フォントで調整済み）
   const WRITER_MAX_SAMPLES = 12;
   let lastOcrSamples = {};     // 直近の写真読み取りの特徴ベクトル "r,c" -> [96]
+  let lastRescued = 0;         // 直近の読み取りで、フォント推定の読み直しにより自信ありになったマス数
 
   function writerLoad() {
     try {
@@ -2958,10 +2979,25 @@ body.path-open { overflow: hidden; }
     }
     return out;
   }
-  // CNNの確率（9個）を、書き手の原型への近さで補正した確率に変える。補正できないときは null
-  function writerAdjust(embed, probs) {
-    const protos = writerPrototypes(writerActiveProfile());
-    if (!Object.keys(protos).length) return null;
+  // 2つの原型の集まりを1つにまとめる（同じ数字が両方にあれば平均する）
+  function mergeProtos(a, b) {
+    const out = {};
+    for (let dgt = 1; dgt <= 9; dgt++) {
+      const pa = a[dgt], pb = b[dgt];
+      if (pa && pb) {
+        const m = new Float32Array(96);
+        let norm = 0;
+        for (let i = 0; i < 96; i++) { m[i] = pa[i] + pb[i]; norm += m[i] * m[i]; }
+        norm = Math.sqrt(norm) || 1;
+        for (let i = 0; i < 96; i++) m[i] /= norm;
+        out[dgt] = m;
+      } else if (pa || pb) out[dgt] = pa || pb;
+    }
+    return out;
+  }
+  // CNNの確率（9個）を、原型への近さで補正した確率に変える。補正できないときは null
+  function protosAdjust(embed, probs, protos) {
+    if (!protos || !Object.keys(protos).length) return null;
     let norm = 0;
     for (let i = 0; i < 96; i++) norm += embed[i] * embed[i];
     norm = Math.sqrt(norm) || 1;
@@ -2981,6 +3017,38 @@ body.path-open { overflow: hidden; }
     let sum = 0;
     const ex = scores.map((s) => { const e = Math.exp(s - mx); sum += e; return e; });
     return ex.map((e) => e / sum);
+  }
+  // 書き手プロファイルの原型で補正する
+  function writerAdjust(embed, probs) {
+    return protosAdjust(embed, probs, writerPrototypes(writerActiveProfile()));
+  }
+  // 盤の中の「自信を持って読めたマス」から、その盤のフォントの原型を作る。
+  // 印刷の問題は盤内でフォントが1つだけなので、怪しいマスの読み直しに使える
+  function boardFontPrototypes(items) {
+    // items: [{embed, probs}]（CNNだけの確率で、読めたマスだけを渡す）
+    const byDigit = {};
+    for (const it of items) {
+      let b1 = -1, b2 = -1, d1 = 0;
+      for (let k = 0; k < 9; k++) {
+        const p = it.probs[k];
+        if (p > b1) { b2 = b1; b1 = p; d1 = k; } else if (p > b2) b2 = p;
+      }
+      if (b1 < 0.95 || b1 - b2 < 0.5) continue;   // 原型の材料は厳しめに選ぶ
+      (byDigit[d1 + 1] = byDigit[d1 + 1] || []).push(it.embed);
+    }
+    const out = {};
+    for (let dgt = 1; dgt <= 9; dgt++) {
+      const arr = byDigit[dgt] || [];
+      if (arr.length < 2) continue;               // 1個だけでは、その読み自体が怪しい場合に危ない
+      const mean = new Float32Array(96);
+      for (const v of arr) for (let i = 0; i < 96; i++) mean[i] += v[i] / arr.length;
+      let norm = 0;
+      for (let i = 0; i < 96; i++) norm += mean[i] * mean[i];
+      norm = Math.sqrt(norm) || 1;
+      for (let i = 0; i < 96; i++) mean[i] /= norm;
+      out[dgt] = mean;
+    }
+    return out;
   }
   // 「問題登録完了」のときに呼ぶ。写真で読んだマスのうち、最終的に数字が入っているものを
   // その数字のサンプルとして、いま選んでいる書き手に覚えさせる

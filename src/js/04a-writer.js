@@ -6,6 +6,7 @@
   const WRITER_LAMBDA = 2.5;   // 原型への近さをどれだけ強く反映するか（フォントで調整済み）
   const WRITER_MAX_SAMPLES = 12;
   let lastOcrSamples = {};     // 直近の写真読み取りの特徴ベクトル "r,c" -> [96]
+  let lastRescued = 0;         // 直近の読み取りで、フォント推定の読み直しにより自信ありになったマス数
 
   function writerLoad() {
     try {
@@ -38,10 +39,25 @@
     }
     return out;
   }
-  // CNNの確率（9個）を、書き手の原型への近さで補正した確率に変える。補正できないときは null
-  function writerAdjust(embed, probs) {
-    const protos = writerPrototypes(writerActiveProfile());
-    if (!Object.keys(protos).length) return null;
+  // 2つの原型の集まりを1つにまとめる（同じ数字が両方にあれば平均する）
+  function mergeProtos(a, b) {
+    const out = {};
+    for (let dgt = 1; dgt <= 9; dgt++) {
+      const pa = a[dgt], pb = b[dgt];
+      if (pa && pb) {
+        const m = new Float32Array(96);
+        let norm = 0;
+        for (let i = 0; i < 96; i++) { m[i] = pa[i] + pb[i]; norm += m[i] * m[i]; }
+        norm = Math.sqrt(norm) || 1;
+        for (let i = 0; i < 96; i++) m[i] /= norm;
+        out[dgt] = m;
+      } else if (pa || pb) out[dgt] = pa || pb;
+    }
+    return out;
+  }
+  // CNNの確率（9個）を、原型への近さで補正した確率に変える。補正できないときは null
+  function protosAdjust(embed, probs, protos) {
+    if (!protos || !Object.keys(protos).length) return null;
     let norm = 0;
     for (let i = 0; i < 96; i++) norm += embed[i] * embed[i];
     norm = Math.sqrt(norm) || 1;
@@ -61,6 +77,38 @@
     let sum = 0;
     const ex = scores.map((s) => { const e = Math.exp(s - mx); sum += e; return e; });
     return ex.map((e) => e / sum);
+  }
+  // 書き手プロファイルの原型で補正する
+  function writerAdjust(embed, probs) {
+    return protosAdjust(embed, probs, writerPrototypes(writerActiveProfile()));
+  }
+  // 盤の中の「自信を持って読めたマス」から、その盤のフォントの原型を作る。
+  // 印刷の問題は盤内でフォントが1つだけなので、怪しいマスの読み直しに使える
+  function boardFontPrototypes(items) {
+    // items: [{embed, probs}]（CNNだけの確率で、読めたマスだけを渡す）
+    const byDigit = {};
+    for (const it of items) {
+      let b1 = -1, b2 = -1, d1 = 0;
+      for (let k = 0; k < 9; k++) {
+        const p = it.probs[k];
+        if (p > b1) { b2 = b1; b1 = p; d1 = k; } else if (p > b2) b2 = p;
+      }
+      if (b1 < 0.95 || b1 - b2 < 0.5) continue;   // 原型の材料は厳しめに選ぶ
+      (byDigit[d1 + 1] = byDigit[d1 + 1] || []).push(it.embed);
+    }
+    const out = {};
+    for (let dgt = 1; dgt <= 9; dgt++) {
+      const arr = byDigit[dgt] || [];
+      if (arr.length < 2) continue;               // 1個だけでは、その読み自体が怪しい場合に危ない
+      const mean = new Float32Array(96);
+      for (const v of arr) for (let i = 0; i < 96; i++) mean[i] += v[i] / arr.length;
+      let norm = 0;
+      for (let i = 0; i < 96; i++) norm += mean[i] * mean[i];
+      norm = Math.sqrt(norm) || 1;
+      for (let i = 0; i < 96; i++) mean[i] /= norm;
+      out[dgt] = mean;
+    }
+    return out;
   }
   // 「問題登録完了」のときに呼ぶ。写真で読んだマスのうち、最終的に数字が入っているものを
   // その数字のサンプルとして、いま選んでいる書き手に覚えさせる

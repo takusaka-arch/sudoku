@@ -503,6 +503,7 @@
       const result = new Array(81).fill("0");
       const unsure = [];
       lastOcrSamples = {};
+      lastRescued = 0;
       if (jobs.length) {
         const batch = new Float32Array(jobs.length * 28 * 28);
         jobs.forEach((j, i) => batch.set(digitInput(j), i * 28 * 28));
@@ -510,31 +511,49 @@
         const out = await session.run({ input });
         const logits = out.logits.data;
         const embeds = out.embed ? out.embed.data : null;
+        // まずCNNだけで全マスを読む
         jobs.forEach((j, i) => {
-          // 確率がいちばん高い数字を答えにし、2番目との差が小さいときは「要確認」の印を付ける
           const probs = [];
           let mx = -Infinity;
           for (let k = 0; k < 9; k++) mx = Math.max(mx, logits[i * 9 + k]);
           let sum = 0;
           for (let k = 0; k < 9; k++) { probs[k] = Math.exp(logits[i * 9 + k] - mx); sum += probs[k]; }
           for (let k = 0; k < 9; k++) probs[k] /= sum;
-          let finalProbs = probs;
+          j.probs = probs;
           if (embeds) {
-            const emb = Array.from(embeds.slice(i * 96, i * 96 + 96));
+            j.embed = Array.from(embeds.slice(i * 96, i * 96 + 96));
             // 手書き学習用に特徴ベクトルを控えておく（登録完了時に正解と一緒に覚える）
-            lastOcrSamples[j.r + "," + j.c] = emb;
-            // 書き手が選ばれていて学習済みなら、その人の字の特徴も判定に加える
-            const adjusted = writerAdjust(emb, probs);
+            lastOcrSamples[j.r + "," + j.c] = j.embed;
+          }
+        });
+        // 盤内で自信を持って読めたマスから、その盤のフォントの原型を作る。
+        // 書き手プロファイルの原型があれば、両方を合わせて補正する
+        const fontProtos = embeds ? boardFontPrototypes(jobs) : {};
+        const protos = mergeProtos(writerPrototypes(writerActiveProfile()), fontProtos);
+        let rescued = 0;
+        jobs.forEach((j) => {
+          // 確率がいちばん高い数字を答えにし、2番目との差が小さいときは「要確認」の印を付ける
+          let finalProbs = j.probs;
+          if (j.embed) {
+            const adjusted = protosAdjust(j.embed, j.probs, protos);
             if (adjusted) finalProbs = adjusted;
           }
-          let b1 = -1, b2 = -1, d1 = 0;
-          for (let k = 0; k < 9; k++) {
-            const p = finalProbs[k];
-            if (p > b1) { b2 = b1; b1 = p; d1 = k; } else if (p > b2) b2 = p;
-          }
-          result[j.r * 9 + j.c] = String(d1 + 1);
-          if (b1 < 0.9 || b1 - b2 < 0.3) unsure.push(j);
+          const top = (ps) => {
+            let b1 = -1, b2 = -1, d1 = 0;
+            for (let k = 0; k < 9; k++) {
+              const p = ps[k];
+              if (p > b1) { b2 = b1; b1 = p; d1 = k; } else if (p > b2) b2 = p;
+            }
+            return { b1, b2, d1 };
+          };
+          const before = top(j.probs);
+          const after = top(finalProbs);
+          result[j.r * 9 + j.c] = String(after.d1 + 1);
+          const unsureNow = after.b1 < 0.9 || after.b1 - after.b2 < 0.3;
+          if (unsureNow) unsure.push(j);
+          else if (before.b1 < 0.9 || before.b1 - before.b2 < 0.3) rescued++;
         });
+        lastRescued = rescued;
       }
       const miss = 0;
       if (board.dataset.mode !== "register") return;
@@ -554,6 +573,7 @@
       photoStatus.textContent = `${n} マスを読み取りました` + (miss ? `（読めなかったマスが ${miss} か所あります）` : "") + "。"
         + (unsure.length ? `オレンジの枠の ${unsure.length} マスは読み取りに自信がありません。特に写真とよく見比べてください。` : "")
         + "間違いがあれば直してから「問題登録完了」を押してください。"
+        + (lastRescued ? `${lastRescued} マスは、盤のほかの数字から推定したフォントで読み直しました。` : "")
         + (writerProfile && n ? `登録が完了すると、この字を書き手「${writerProfile.name}」の特徴として覚えます。` : "");
       if (unsure.length) photoStatus.classList.add("warn");
     } catch (e) {
