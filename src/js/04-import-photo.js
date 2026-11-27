@@ -1,4 +1,4 @@
-  // ===== 04-import-photo.js：81桁の盤面データの読み込み・写真／クリップボードからの読み取り（Tesseract.js・OpenCV.js） =====
+  // ===== 04-import-photo.js：81桁の盤面データの読み込み・写真／クリップボードからの読み取り（AIモデル・OpenCV.js） =====
   // （src/js/ の全ファイルで1つの (function () { … })(); になる。まとめ方は tools/build.py）
   // 81桁の盤面データを読み込む（問題を自分で作る画面）
   const digitsIn = document.getElementById("digits-in"), digitsStatus = document.getElementById("digits-status"), digitsHelp = digitsStatus.textContent;
@@ -125,15 +125,17 @@
     }
   }
 
-  // ---- 端末の中での読み取り（登録不要・無料。Tesseract.js を使うため初回はインターネット接続が必要）----
-  // アプリ版（PWA）では window.TESS_BASE に同梱の読み取りファイルの場所が入り、ネットなしで動く
-  const TESS_BASE = window.TESS_BASE ? new URL(window.TESS_BASE, location.href).href : null;
-  const TESS_URL = TESS_BASE ? TESS_BASE + "tesseract.min.js" : "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js";
-  const TESS_OPTS = TESS_BASE ? { workerPath: TESS_BASE + "worker.min.js", corePath: TESS_BASE, langPath: TESS_BASE } : {};
+  // ---- 端末の中での読み取り（登録不要・無料。数字専用のAIモデルを端末の中で動かす）----
+  // アプリ版（PWA）では window.ORT_BASE に同梱のAIファイルの場所が入り、ネットなしで動く
+  // 1ファイル版などでは CDN から実行ファイルを取り、同梱モデルと同じものを GitHub Pages から取る
+  const ORT_BASE = window.ORT_BASE ? new URL(window.ORT_BASE, location.href).href : null;
+  const ORT_URL = ORT_BASE ? ORT_BASE + "ort.wasm.min.js" : "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.wasm.min.js";
+  const ORT_WASM_PATHS = ORT_BASE || "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/";
+  const MODEL_URL = ORT_BASE ? ORT_BASE + "digits.onnx" : "https://takusaka-arch.github.io/sudoku/onnx/digits.onnx";
   const cropEl = document.getElementById("crop");
   const cropCanvas = document.getElementById("crop-canvas");
   const cropCtx = cropCanvas.getContext("2d");
-  let ocrImg = null, corners = null, cropScale = 1, dragIdx = -1, ocrWorker = null, cornersMoved = false;
+  let ocrImg = null, corners = null, cropScale = 1, dragIdx = -1, ortSession = null, cornersMoved = false;
   const cropMsg = document.getElementById("crop-msg");
   const cropHint = cropMsg.textContent;
 
@@ -316,15 +318,41 @@
     photoStatus.textContent = photoHint;
   });
 
-  function loadTesseract() {
-    if (window.Tesseract) return Promise.resolve();
+  function loadOrt() {
+    if (window.ort) return Promise.resolve();
     return new Promise((ok, ng) => {
       const s = document.createElement("script");
-      s.src = TESS_URL;
+      s.src = ORT_URL;
       s.onload = ok;
       s.onerror = ng;
       document.head.appendChild(s);
     });
+  }
+
+  // AIモデル（数字1〜9専用の小さいCNN）を読み込む。2回目からは読み込み済みのものを使う
+  async function loadDigitModel() {
+    if (ortSession) return ortSession;
+    await loadOrt();
+    ort.env.wasm.wasmPaths = ORT_WASM_PATHS;
+    ortSession = await ort.InferenceSession.create(MODEL_URL, { executionProviders: ["wasm"] });
+    return ortSession;
+  }
+
+  // 切り出した数字（二値化した小さな画像）を、学習時と同じ形（28×28・数字の高さ20px・中央寄せ）に直す
+  function digitInput(job) {
+    let nh = 20, nw = Math.max(1, Math.round(job.bw * nh / job.bh));
+    if (nw > 26) { nw = 26; nh = Math.max(1, Math.round(job.bh * nw / job.bw)); }
+    const can = document.createElement("canvas");
+    can.width = can.height = 28;
+    const ctx = can.getContext("2d", { willReadFrequently: true });
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, 28, 28);
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(job.dig, Math.round((28 - nw) / 2), Math.round((28 - nh) / 2), nw, nh);
+    const px = ctx.getImageData(0, 0, 28, 28).data;
+    const out = new Float32Array(28 * 28);
+    for (let i = 0; i < 28 * 28; i++) out[i] = (255 - px[i * 4]) / 255;
+    return out;
   }
 
   document.getElementById("crop-ok").addEventListener("click", async () => {
@@ -393,58 +421,34 @@
         dctx.putImageData(im, 0, 0);
         jobs.push({ r, c, dig, bw, bh });
       }
-      // 数字を白い余白の中に指定の高さで置いた画像を作る
-      const render = (job, h) => {
-        const W = h * 2;
-        const out = document.createElement("canvas");
-        out.width = out.height = W;
-        const octx = out.getContext("2d");
-        octx.fillStyle = "#fff";
-        octx.fillRect(0, 0, W, W);
-        const sc = h / job.bh;
-        octx.drawImage(job.dig, (W - job.bw * sc) / 2, (W - h) / 2, job.bw * sc, h);
-        return out;
-      };
-      await loadTesseract();
-      if (!ocrWorker) ocrWorker = await Tesseract.createWorker("eng", 1, TESS_OPTS);
+      // 数字専用のAIモデルで全マスをまとめて読む（端末の中で処理する）
+      photoStatus.textContent = "AIモデルで読み取り中です…";
+      const session = await loadDigitModel();
       const result = new Array(81).fill("0");
-      // 大きさと読み方を変えて読み、自信のある読みが2回同じ数字になったら決める（読み間違いを減らす）
-      // 自信の低い読み（confidence < 50）は票に数えず、点数（確かさの合計）だけに足す
-      let todo = jobs;
-      const votes = new Map(jobs.map((j) => [j, []]));
-      const sure = new Set();
-      const tries = [{ h: 56, psm: "10" }, { h: 40, psm: "8" }, { h: 72, psm: "7" }, { h: 32, psm: "10" }];
-      for (let t = 0; t < tries.length && todo.length; t++) {
-        await ocrWorker.setParameters({ tessedit_char_whitelist: "123456789", tessedit_pageseg_mode: tries[t].psm });
-        const left = [];
-        for (let i = 0; i < todo.length; i++) {
-          photoStatus.textContent = t === 0
-            ? `読み取り中です…（${i + 1} / ${todo.length}）`
-            : `確かめながら読み直しています…（${i + 1} / ${todo.length}）`;
-          const { data } = await ocrWorker.recognize(render(todo[i], tries[t].h));
-          const d = (data.text || "").replace(/[^1-9]/g, "")[0];
-          const v = votes.get(todo[i]);
-          if (d) v.push({ d, conf: data.confidence || 0 });
-          const good = v.filter((x) => x.conf >= 50);
-          if (d && good.filter((x) => x.d === d).length >= 2 && good.every((x) => x.d === d)) {
-            result[todo[i].r * 9 + todo[i].c] = d;
-            sure.add(todo[i]);
-          } else left.push(todo[i]);
-        }
-        todo = left;
-      }
-      // そろわなかったマスは、確かさの合計がいちばん大きい数字を使い、「要確認」の印を付ける
       const unsure = [];
-      todo = todo.filter((j) => {
-        const v = votes.get(j);
-        if (!v.length) return true;
-        const score = {};
-        for (const x of v) score[x.d] = (score[x.d] || 0) + x.conf + 1;
-        result[j.r * 9 + j.c] = Object.keys(score).sort((a, b) => score[b] - score[a])[0];
-        unsure.push(j);
-        return false;
-      });
-      const miss = todo.length;
+      if (jobs.length) {
+        const batch = new Float32Array(jobs.length * 28 * 28);
+        jobs.forEach((j, i) => batch.set(digitInput(j), i * 28 * 28));
+        const input = new ort.Tensor("float32", batch, [jobs.length, 1, 28, 28]);
+        const out = await session.run({ input });
+        const logits = out.logits.data;
+        jobs.forEach((j, i) => {
+          // 確率がいちばん高い数字を答えにし、2番目との差が小さいときは「要確認」の印を付ける
+          let b1 = -1, b2 = -1, d1 = 0;
+          const probs = [];
+          let mx = -Infinity;
+          for (let k = 0; k < 9; k++) mx = Math.max(mx, logits[i * 9 + k]);
+          let sum = 0;
+          for (let k = 0; k < 9; k++) { probs[k] = Math.exp(logits[i * 9 + k] - mx); sum += probs[k]; }
+          for (let k = 0; k < 9; k++) {
+            const p = probs[k] / sum;
+            if (p > b1) { b2 = b1; b1 = p; d1 = k; } else if (p > b2) b2 = p;
+          }
+          result[j.r * 9 + j.c] = String(d1 + 1);
+          if (b1 < 0.9 || b1 - b2 < 0.3) unsure.push(j);
+        });
+      }
+      const miss = 0;
       if (board.dataset.mode !== "register") return;
       clearBoard();
       let n = 0;

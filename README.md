@@ -8,7 +8,7 @@
 
 一度開けば、ネットにつながっていなくても動きます（写真からの読み取りも含む）。
 
-写真の読み取りには Tesseract.js（Apache License 2.0）を、盤面の外枠の自動検出には OpenCV.js（@techstark/opencv-js、Apache License 2.0）を使っています。
+写真の読み取りには数字専用のAIモデル（自前で学習した小さいCNNを ONNX Runtime Web〈MIT License〉で端末の中で実行）を、盤面の外枠の自動検出には OpenCV.js（@techstark/opencv-js、Apache License 2.0）を使っています。
 
 ## 開発のしかた（ファイルの分け方とまとめ方）
 
