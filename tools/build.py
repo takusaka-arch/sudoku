@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""数独回答支援アプリ：分けたファイル（src/）を1つの HTML にまとめる。
+"""数独支援アプリ：分けたファイル（src/）を1つの HTML にまとめる。
 
 使い方（リポジトリの一番上で）:
     python3 tools/build.py
