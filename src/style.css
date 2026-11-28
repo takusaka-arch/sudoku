@@ -903,3 +903,6 @@ body.fold .rp-ctl .rp-speed .btn, :root body.fold .rp-ctl .rp-speed .btn.small {
 #rpv-canvas { width: auto; height: min(46dvh, 400px); max-width: 100%; aspect-ratio: 720 / 880; border: 1px solid var(--line-sub); border-radius: 4px; }
 .rpv-inner .msg { text-align: center; min-height: 1.6em; }
 .rpv-btns { gap: 8px; flex-wrap: wrap; justify-content: center; }
+
+/* 写真読み取りの説明：文中の改行をそのまま出す（ver.280） */
+#photo-status { white-space: pre-line; }
