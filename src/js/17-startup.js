@@ -20,6 +20,8 @@
     // 左の列に移す部品（上から順）。状態表示と一時停止は横に並べるため .fold-status にまとめる
     const LEFT = [document.querySelector(".board-wrap"), document.querySelector(".timer-row")];
     const STATUS = [document.getElementById("prompt"), document.getElementById("pause")];
+    // 状態表示のすぐ下に移す部品（再生の操作）
+    const UNDER_STATUS = [document.getElementById("rp-ctl")];
     // 右の列（.side）で、アプリ名のすぐ下に移す部品（マスを選んだときの操作パネル）
     const UNDER_HEAD = [document.getElementById("pad")];
     const mainEl = document.querySelector("main"), headEl = document.querySelector(".head");
@@ -27,9 +29,9 @@
     const status = Object.assign(document.createElement("div"), { className: "fold-status" });
     const marks = new Map(); // 部品 → 元の場所の目印
     const enter = () => {
-      for (const el of [...LEFT, ...STATUS, ...UNDER_HEAD]) { const m = document.createComment("fold"); el.before(m); marks.set(el, m); }
+      for (const el of [...LEFT, ...STATUS, ...UNDER_STATUS, ...UNDER_HEAD]) { const m = document.createComment("fold"); el.before(m); marks.set(el, m); }
       status.append(...STATUS);
-      left.append(...LEFT, status);
+      left.append(...LEFT, status, ...UNDER_STATUS);
       mainEl.prepend(left);
       headEl.after(...UNDER_HEAD);
     };
@@ -236,7 +238,7 @@
   let cur = null, timer = null;
   const hide = () => { clearTimeout(timer); cur = null; tip.classList.remove("show"); };
   const textOf = (b) => {
-    if (b.id === "replay" && b.textContent.includes("止める")) return "再生を止めます";
+    if (b.id === "replay" && b.textContent.includes("終わる")) return "再生を終わって、元の盤に戻ります";
     if (b.id === "pause" && b.textContent.includes("再開")) return "タイマーを動かして、続きから解きます";
     if (b.closest(".nh-keys")) return `${b.textContent.trim()} が入れる候補を点滅させます。もう一度押すと消えます`;
     return tips[b.id];
