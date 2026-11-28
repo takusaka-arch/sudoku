@@ -217,11 +217,11 @@
     x.fillStyle = "#4a5568";
     for (let r = 0; r < 3; r++) x.fillText(g.slice(r * 27, r * 27 + 27), W / 2, y + 48 + r * 30, B);
     x.font = "500 18px " + sans; x.fillStyle = "#7a869a";
-    x.fillText(`数独回答支援アプリ  ${APP_URL}`, W / 2, cv.height - 24, B);
+    x.fillText(`数独支援アプリ  ${APP_URL}`, W / 2, cv.height - 24, B);
     const url = cv.toDataURL("image/png"), bin = atob(url.split(",")[1]), u8 = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
     const blob = new Blob([u8], { type: "image/png" });
-    const text = `${done ? `数独「${currentName || "問題"}」を ${time} で解きました！（ヒント${hintsUsed}回）` : `数独「${currentName || "問題"}」の問題です。解いてみてください！`}${std ? `\n標準回答時間：${std}` : ""}\n問題（81桁の盤面データ）：\n${g}\n数独回答支援アプリで開く：\n${shareUrl(g)}`;
+    const text = `${done ? `数独「${currentName || "問題"}」を ${time} で解きました！（ヒント${hintsUsed}回）` : `数独「${currentName || "問題"}」の問題です。解いてみてください！`}${std ? `\n標準回答時間：${std}` : ""}\n問題（81桁の盤面データ）：\n${g}\n数独支援アプリで開く：\n${shareUrl(g)}`;
     shareData = { url, blob, text, file: new File([blob], `数独_${safeName(currentName || "問題")}.png`, { type: "image/png" }) };
     return shareData;
   }
