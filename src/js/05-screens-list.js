@@ -48,6 +48,21 @@
   document.getElementById("go-settings").addEventListener("click", () => {
     if (!settingsReturn) settingsReturn = { page: startPanel.dataset.page };
   }, true);
+  // 設定の各項目：名前を押すと詳細を開く（開くのは1つだけ。もう一度押すと閉じる）。設定を開いた直後は「起動するとき」を開いておく
+  const setSecs = [...document.querySelectorAll(".set-sec")];
+  function openSetSec(sec) {
+    for (const s of setSecs) {
+      const on = s === sec;
+      s.querySelector(".set-head").setAttribute("aria-expanded", String(on));
+      s.querySelector(".set-body").hidden = !on;
+    }
+  }
+  for (const s of setSecs) {
+    s.querySelector(".set-head").addEventListener("click", () => {
+      openSetSec(s.querySelector(".set-body").hidden ? s : null);
+    });
+  }
+  document.getElementById("go-settings").addEventListener("click", () => openSetSec(document.getElementById("startup-set")));
   document.getElementById("settings-back").addEventListener("click", () => {
     const r = settingsReturn || { page: "home" };
     settingsReturn = null;

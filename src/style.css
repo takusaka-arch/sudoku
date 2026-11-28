@@ -501,13 +501,29 @@ h2 { margin: 0; font-size: 1rem; font-weight: 700; }
 .list .open small { display: block; margin-top: 2px; color: var(--muted); font-size: 0.75rem; font-variant-numeric: tabular-nums; }
 .list .del, .list .share { flex: 0 0 auto; padding: 6px 10px; font-size: 0.8rem; color: var(--muted); white-space: nowrap; }
 .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-#startup-set { margin-bottom: 12px; }
 /* 新しい版があるときに画面の下に出すお知らせ（GitHub版のみ） */
 .upd-banner { position: fixed; left: 50%; bottom: max(12px, env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 60; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: max-content; max-width: calc(100% - 32px); box-sizing: border-box; padding: 10px 12px; background: var(--paper); color: var(--ink); border: 2px solid var(--answer); border-radius: 10px; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25); font-size: 0.9rem; }
 .upd-banner[hidden] { display: none; }
 .gdrive { display: grid; gap: 8px; padding: 12px 14px; background: var(--paper); border: 1.5px solid var(--line-cell); border-radius: 4px; }
 .gdrive[hidden], .gd-on[hidden], #gd-open-row[hidden] { display: none; }
 .gd-on { display: grid; gap: 8px; }
+/* 設定：項目は「名前＋ひとこと説明」だけを並べ、押した項目だけ詳細を開く（ver.274） */
+.gdrive.set-sec { gap: 0; padding: 0; }
+.set-head { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 10px; row-gap: 2px; width: 100%; box-sizing: border-box; margin: 0; padding: 10px 34px 10px 14px; position: relative; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; border-radius: 4px; }
+.set-head:hover { background: var(--hover); }
+.set-head:focus-visible { outline: 2px solid var(--answer); outline-offset: -2px; }
+.set-sum { font-size: 0.8rem; color: var(--muted); line-height: 1.4; }
+.set-arrow { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: 0.8rem; transition: transform 0.15s; }
+.set-head[aria-expanded="true"] .set-arrow { transform: translateY(-50%) rotate(90deg); }
+.set-head[aria-expanded="true"] { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.set-body { display: grid; gap: 8px; padding: 0 14px 12px; }
+.set-body[hidden] { display: none; }
+.set-more { margin: 0; }
+.set-more .linkbtn { margin-left: 0; }
+#writer-name { flex: 1 1 12em; min-width: 0; font: inherit; font-size: 0.85rem; padding: 4px 6px; }
+.start[data-page="settings"] { gap: 8px; }
+/* スマホ（縦に並ぶとき）の設定ページでは盤を出さない（設定がスクロールなしで収まるように） */
+@media (max-width: 760px) { main:has(.start[data-page="settings"]:not([hidden])) .board-wrap { display: none; } .set-sum { flex-basis: 100%; } }
 .gd-title { margin: 0; font-weight: 700; }
 .gd-account { margin-left: 8px; font-weight: 500; font-size: 0.8rem; color: var(--muted); overflow-wrap: anywhere; }
 .linkbtn { margin-left: 10px; padding: 0; border: 0; background: none; color: var(--answer); font: inherit; font-size: 0.8rem; font-weight: 400; text-decoration: underline; cursor: pointer; }

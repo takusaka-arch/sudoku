@@ -18,7 +18,7 @@
   </div>
   <div class="ctx" id="ctx" role="menu" hidden></div>
   <aside class="side">
-  <div class="head"><h1>数独支援アプリ <small class="ver">ver.274</small><button type="button" class="btn sub small home-btn help-btn" id="tut-open" aria-label="使い方"><svg class="help-ico" viewBox="0 0 20 20" aria-hidden="true"><defs><linearGradient id="help-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5aa0e6"/><stop offset="1" stop-color="#2f6fb5"/></linearGradient></defs><circle cx="10" cy="10" r="9" fill="url(#help-g)" stroke="#245a94" stroke-width="1"/><path d="M7.4 7.6a2.6 2.6 0 1 1 3.7 2.4c-.7.3-1.1.8-1.1 1.6v.4" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round"/><circle cx="10" cy="14.6" r="1.15" fill="#fff"/></svg></button></h1><div class="head-btns"><button type="button" class="btn sub small home-btn" id="home-btn" aria-label="ホーム（最初の画面）へ" hidden>🏠</button><button type="button" class="btn sub small home-btn" id="set-btn" aria-label="設定" hidden>⚙️</button></div></div>
+  <div class="head"><h1>数独支援アプリ <small class="ver">ver.275</small><button type="button" class="btn sub small home-btn help-btn" id="tut-open" aria-label="使い方"><svg class="help-ico" viewBox="0 0 20 20" aria-hidden="true"><defs><linearGradient id="help-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5aa0e6"/><stop offset="1" stop-color="#2f6fb5"/></linearGradient></defs><circle cx="10" cy="10" r="9" fill="url(#help-g)" stroke="#245a94" stroke-width="1"/><path d="M7.4 7.6a2.6 2.6 0 1 1 3.7 2.4c-.7.3-1.1.8-1.1 1.6v.4" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round"/><circle cx="10" cy="14.6" r="1.15" fill="#fff"/></svg></button></h1><div class="head-btns"><button type="button" class="btn sub small home-btn" id="home-btn" aria-label="ホーム（最初の画面）へ" hidden>🏠</button><button type="button" class="btn sub small home-btn" id="set-btn" aria-label="設定" hidden>⚙️</button></div></div>
   <section class="start" id="start" data-page="home">
     <div class="home-menu p-home">
       <button type="button" class="home-big" id="go-make"><span class="hb-icon" aria-hidden="true">✏️</span><span class="hb-text">問題を作る・登録する<small>自分で作る・自動で作る・修正する・ファイルを読み込む</small></span></button>
@@ -56,75 +56,90 @@
       <button type="button" class="btn" id="gd-open">☁️ Googleドライブから開く</button>
     </div>
     <h2 class="p-settings">設定</h2>
-    <div class="gdrive p-settings" id="startup-set">
-      <p class="gd-title">起動するとき</p>
-      <label class="gd-opt"><input type="checkbox" id="set-tut"> 起動時に使い方ガイドを出さない</label>
-      <fieldset class="gd-dest">
-        <legend>一時停止中の問題があるとき</legend>
-        <label class="gd-opt"><input type="radio" name="set-resume" value="resume"> 回答画面で続きを開く</label>
-        <label class="gd-opt"><input type="radio" name="set-resume" value="home"> ホームメニューを表示する（続きは「問題を解く」の一時停止中から）</label>
-      </fieldset>
-    </div>
-    <div class="gdrive p-settings" id="style-set">
-      <p class="gd-title">回答の方式<button type="button" class="linkbtn" id="style-more" aria-haspopup="dialog">詳細説明</button></p>
-      <fieldset class="gd-dest">
-        <legend>回答スタートしたときの盤</legend>
-        <label class="gd-opt"><input type="radio" name="set-style" value="erase"> <span class="style-txt" id="style-erase">消し込み方式（すべてのマスに1〜9の候補を並べ、入らない数字を消していく）</span></label>
-        <label class="gd-opt"><input type="radio" name="set-style" value="write"> <span class="style-txt" id="style-write">書き込み方式（マスは空白から始め、候補（青）にした数字だけを表示する）</span></label>
-      </fieldset>
-      <label class="gd-opt"><input type="checkbox" id="set-autoerase"> 候補を確定させたら、属する行・列・ブロックから同じ数字の候補を自動で消す</label>
-    </div>
-    <div class="gdrive p-settings" id="play-set">
-      <p class="gd-title">ヒント</p>
-      <label class="gd-opt">ヒントを控える
-        <select id="set-hintlimit">
-          <option value="0">控えない</option>
-          <option value="1">レベル1（★）まで</option>
-          <option value="2">レベル2（★★）まで</option>
-          <option value="3">レベル3（★★★）まで</option>
-          <option value="4">レベル4（★4つ）まで</option>
-          <option value="5">レベル5（★5つ）まで</option>
-          <option value="6">レベル6（★6つ）まで</option>
-          <option value="7">レベル7（★7つ）まで</option>
-        </select>
-      </label>
-      <p class="gd-note">控えるレベルのヒント（「答えと理由」は理由のレベル）を選ぶと「もう少しがんばりましょう」と出ます。それでも見たいときは「それでもヒントを見る」を押します。</p>
-    </div>
-    <div class="gdrive p-settings" id="writer-set">
-      <p class="gd-title">手書き文字の学習</p>
-      <p class="note">手書きの問題を写真で読み取るとき、その人の字の特徴を覚えて読み取りを助けます。覚えた内容はこの端末の中にだけ保存されます。</p>
-      <label class="gd-opt">いまの書き手
-        <select id="writer-select"></select>
-      </label>
-      <div class="row">
-        <input type="text" id="writer-name" placeholder="名前（例：お父さん）" autocomplete="off">
-        <button type="button" class="btn" id="writer-add">新しい書き手を登録</button>
-        <button type="button" class="btn" id="writer-del">選んでいる書き手を削除</button>
-      </div>
-      <p class="gd-note" id="writer-counts"></p>
-      <p class="gd-note">覚え方：書き手を選んだ状態で手書きの問題を写真で読み取り、間違いを直して「問題登録完了」を押すと、その盤面の字を覚えます（数字ごとに最大12個）。数字ごとに2個以上たまると、読み取りの判定に使われ始めます。</p>
-    </div>
-    <div class="gdrive p-settings" id="app-update" hidden>
-      <p class="gd-title">アプリの更新<span class="gd-account" id="app-ver-now"></span></p>
-      <div class="row"><button type="button" class="btn" id="app-refresh">最新の版に更新する</button></div>
-      <p class="note">新しい版がうまく表示されないときに押してください。古い版の保存分を消して、最新の版を読み込み直します（解いている途中の状態や保存した問題は消えません）。</p>
-    </div>
-    <div class="gdrive p-settings" id="gdrive">
-      <p class="gd-title">Googleドライブ<span class="gd-account" id="gd-account"></span></p>
-      <p class="note gd-na" id="gd-na" hidden>Googleドライブは、GitHub版（アプリ版・Web版）でのみ使えます。</p>
-      <div class="gd-on" id="gd-on">
-        <fieldset class="gd-dest" id="gd-dest">
-          <legend>ファイルの保存先</legend>
-          <label class="gd-opt"><input type="radio" name="gd-dest" value="drive"> Googleドライブを優先（「Sudoku」フォルダに保存）</label>
-          <label class="gd-opt"><input type="radio" name="gd-dest" value="ask"> 保存のたびに選ぶ</label>
-          <label class="gd-opt"><input type="radio" name="gd-dest" value="local"> この端末に保存</label>
+    <div class="gdrive p-settings set-sec" id="startup-set">
+      <button type="button" class="set-head" aria-expanded="false" aria-controls="startup-set-body"><span class="gd-title">起動するとき</span><span class="set-sum">使い方ガイドの表示・一時停止中の問題の開き方</span><span class="set-arrow" aria-hidden="true">▸</span></button>
+      <div class="set-body" id="startup-set-body" hidden>
+        <label class="gd-opt"><input type="checkbox" id="set-tut"> 起動時に使い方ガイドを出さない</label>
+        <fieldset class="gd-dest">
+          <legend>一時停止中の問題があるとき</legend>
+          <label class="gd-opt"><input type="radio" name="set-resume" value="resume"> 回答画面で続きを開く</label>
+          <label class="gd-opt"><input type="radio" name="set-resume" value="home"> ホームメニューを表示する（続きは「問題を解く」の一時停止中から）</label>
         </fieldset>
-        <div class="row">
-          <button type="button" class="btn" id="gd-connect">Googleドライブに接続</button>
-          <button type="button" class="btn sub" id="gd-signout" hidden>接続を解除</button>
+      </div>
+    </div>
+    <div class="gdrive p-settings set-sec" id="style-set">
+      <button type="button" class="set-head" aria-expanded="false" aria-controls="style-set-body"><span class="gd-title">回答の方式</span><span class="set-sum">消し込み方式か書き込み方式か・候補の自動消し</span><span class="set-arrow" aria-hidden="true">▸</span></button>
+      <div class="set-body" id="style-set-body" hidden>
+        <p class="set-more"><button type="button" class="linkbtn" id="style-more" aria-haspopup="dialog">回答の方式の詳細説明</button></p>
+        <fieldset class="gd-dest">
+          <legend>回答スタートしたときの盤</legend>
+          <label class="gd-opt"><input type="radio" name="set-style" value="erase"> <span class="style-txt" id="style-erase">消し込み方式（すべてのマスに1〜9の候補を並べ、入らない数字を消していく）</span></label>
+          <label class="gd-opt"><input type="radio" name="set-style" value="write"> <span class="style-txt" id="style-write">書き込み方式（マスは空白から始め、候補（青）にした数字だけを表示する）</span></label>
+        </fieldset>
+        <label class="gd-opt"><input type="checkbox" id="set-autoerase"> 候補を確定させたら、属する行・列・ブロックから同じ数字の候補を自動で消す</label>
+      </div>
+    </div>
+    <div class="gdrive p-settings set-sec" id="play-set">
+      <button type="button" class="set-head" aria-expanded="false" aria-controls="play-set-body"><span class="gd-title">ヒント</span><span class="set-sum">見るヒントのレベルを控える</span><span class="set-arrow" aria-hidden="true">▸</span></button>
+      <div class="set-body" id="play-set-body" hidden>
+        <label class="gd-opt">ヒントを控える
+          <select id="set-hintlimit">
+            <option value="0">控えない</option>
+            <option value="1">レベル1（★）まで</option>
+            <option value="2">レベル2（★★）まで</option>
+            <option value="3">レベル3（★★★）まで</option>
+            <option value="4">レベル4（★4つ）まで</option>
+            <option value="5">レベル5（★5つ）まで</option>
+            <option value="6">レベル6（★6つ）まで</option>
+            <option value="7">レベル7（★7つ）まで</option>
+          </select>
+        </label>
+        <p class="gd-note">控えるレベルのヒント（「答えと理由」は理由のレベル）を選ぶと「もう少しがんばりましょう」と出ます。それでも見たいときは「それでもヒントを見る」を押します。</p>
+      </div>
+    </div>
+    <div class="gdrive p-settings set-sec" id="app-update" hidden>
+      <button type="button" class="set-head" aria-expanded="false" aria-controls="app-update-body"><span class="gd-title">アプリの更新<span class="gd-account" id="app-ver-now"></span></span><span class="set-sum">うまく表示されないときに最新の版を読み込み直す</span><span class="set-arrow" aria-hidden="true">▸</span></button>
+      <div class="set-body" id="app-update-body" hidden>
+        <div class="row"><button type="button" class="btn" id="app-refresh">最新の版に更新する</button></div>
+        <p class="note">新しい版がうまく表示されないときに押してください。古い版の保存分を消して、最新の版を読み込み直します（解いている途中の状態や保存した問題は消えません）。</p>
+      </div>
+    </div>
+    <div class="gdrive p-settings set-sec" id="gdrive">
+      <button type="button" class="set-head" aria-expanded="false" aria-controls="gdrive-body"><span class="gd-title">Googleドライブ<span class="gd-account" id="gd-account"></span></span><span class="set-sum">接続と、ファイルの保存先</span><span class="set-arrow" aria-hidden="true">▸</span></button>
+      <div class="set-body" id="gdrive-body" hidden>
+        <p class="note gd-na" id="gd-na" hidden>Googleドライブは、GitHub版（アプリ版・Web版）でのみ使えます。</p>
+        <div class="gd-on" id="gd-on">
+          <fieldset class="gd-dest" id="gd-dest">
+            <legend>ファイルの保存先</legend>
+            <label class="gd-opt"><input type="radio" name="gd-dest" value="drive"> Googleドライブを優先（「Sudoku」フォルダに保存）</label>
+            <label class="gd-opt"><input type="radio" name="gd-dest" value="ask"> 保存のたびに選ぶ</label>
+            <label class="gd-opt"><input type="radio" name="gd-dest" value="local"> この端末に保存</label>
+          </fieldset>
+          <div class="row">
+            <button type="button" class="btn" id="gd-connect">Googleドライブに接続</button>
+            <button type="button" class="btn sub" id="gd-signout" hidden>接続を解除</button>
+          </div>
+          <p class="note">接続すると、「問題を解く」に「Googleドライブから開く」が出ます。</p>
+          <a class="gd-policy" href="privacy.html" target="_blank" rel="noopener">プライバシーポリシー</a>
         </div>
-        <p class="note">接続すると、「問題を解く」に「Googleドライブから開く」が出ます。</p>
-        <a class="gd-policy" href="privacy.html" target="_blank" rel="noopener">プライバシーポリシー</a>
+      </div>
+    </div>
+    <div class="gdrive p-settings set-sec" id="writer-set">
+      <button type="button" class="set-head" aria-expanded="false" aria-controls="writer-set-body"><span class="gd-title">手書き文字の学習</span><span class="set-sum">写真の読み取りのため、書く人の字を覚える</span><span class="set-arrow" aria-hidden="true">▸</span></button>
+      <div class="set-body" id="writer-set-body" hidden>
+        <p class="note">手書きの問題を写真で読み取るとき、その人の字の特徴を覚えて読み取りを助けます（覚えた内容はこの端末の中だけに保存）。</p>
+        <div class="row">
+          <label class="gd-opt">いまの書き手
+            <select id="writer-select"></select>
+          </label>
+          <button type="button" class="btn sub small" id="writer-del">この書き手を削除</button>
+        </div>
+        <div class="row">
+          <input type="text" id="writer-name" placeholder="新しい書き手の名前（例：お父さん）" autocomplete="off">
+          <button type="button" class="btn small" id="writer-add">登録</button>
+        </div>
+        <p class="gd-note" id="writer-counts"></p>
+        <p class="gd-note">覚え方：書き手を選んだ状態で手書きの問題を写真で読み取り、間違いを直して「問題登録完了」を押すと、その盤面の字を覚えます（数字ごとに最大12個）。数字ごとに2個以上たまると、読み取りの判定に使われ始めます。</p>
       </div>
     </div>
     <div class="row p-settings settings-foot">
