@@ -487,6 +487,121 @@
     return out;
   }
 
+  // 大津の方法：濃さのヒストグラムから「文字」と「紙」を分ける境の濃さを決める
+  function otsu(gray) {
+    const hist = new Array(256).fill(0);
+    for (const g of gray) hist[g]++;
+    let sum = 0;
+    for (let t = 0; t < 256; t++) sum += t * hist[t];
+    let sB = 0, wB = 0, best = 0, thr = 128;
+    for (let t = 0; t < 256; t++) {
+      wB += hist[t];
+      if (!wB || wB === gray.length) continue;
+      sB += t * hist[t];
+      const mB = sB / wB, mF = (sum - sB) / (gray.length - wB);
+      const v = wB * (gray.length - wB) * (mB - mF) ** 2;
+      if (v > best) { best = v; thr = t; }
+    }
+    return thr;
+  }
+
+  // 新聞などの紙が波打っていると、四隅だけでまっすぐにしても罫線が曲がって残る（ver.282）。
+  // そこで罫線（縦10本・横10本）を細い帯ごとにたどって曲がりを測り、交点 10×10 を返す。
+  // bin は四隅の外に余白 P を付けてまっすぐにした NP×NP の二値画像（1=黒）。
+  // うまく見つからないときは、四隅だけで決めたまっすぐな格子を返す（今までと同じ読み方）
+  function gridMesh(bin, NP, P, N) {
+    const CS = N / 9;
+    const straight = [];
+    for (let n = 0; n < 10; n++) straight.push(Array.from({ length: 10 }, (_, m) => [P + m * CS, P + n * CS]));
+    // vertical=true なら縦線 m の x 位置を、帯（高さ S）ごとに求める
+    const S = 30, K = Math.floor(NP / S);
+    const at = (vertical, a, b) => (vertical ? bin[b * NP + a] : bin[a * NP + b]);
+    const track = (vertical, m) => {
+      const base = P + m * CS;
+      // 盤の真ん中3マス分の長さで合計した山から、だいたいの位置を決める（線は傾いていることもある）
+      let g = -1, gv = -1;
+      for (let a = Math.max(0, Math.round(base - 40)); a <= Math.min(NP - 1, Math.round(base + 40)); a++) {
+        let v = 0;
+        for (let b = P + 3 * CS; b < P + 6 * CS; b++) v += at(vertical, a, b);
+        if (v > gv) { gv = v; g = a; }
+      }
+      if (gv < CS * 3 * 0.35) return null;
+      // 帯ごとに、その帯の中で黒がいちばん続く位置（線の中心）を探す
+      const measure = (k, center, win) => {
+        let best = -1, bv = -1, bs = -1e9;
+        const cnt = [];
+        for (let a = Math.max(0, Math.round(center - win)); a <= Math.min(NP - 1, Math.round(center + win)); a++) {
+          let v = 0;
+          for (let b = k * S; b < (k + 1) * S; b++) v += at(vertical, a, b);
+          cnt.push([a, v]);
+          // 同じくらい黒ければ、予想した位置に近いほうを線とみなす（数字の横棒と間違えないため）
+          const sc = v - 0.3 * Math.abs(a - center);
+          if (sc > bs) { bs = sc; bv = v; best = a; }
+        }
+        if (bv < S * 0.6) return null;
+        // 太い線は幅の真ん中を取る
+        let sw = 0, sa = 0;
+        for (const [a, v] of cnt) if (v >= bv * 0.5 && Math.abs(a - best) <= 8) { sw += v; sa += a * v; }
+        return sa / sw;
+      };
+      const pos = new Array(K).fill(null);
+      const mid = Math.floor(K / 2);
+      // 真ん中あたりから始めて、上下（左右）へ少しずつたどる
+      let start = -1;
+      for (let d = 0; d < K && start < 0; d++) for (const k of [mid + d, mid - d]) {
+        if (start >= 0 || k < 0 || k >= K) continue;
+        const v = measure(k, g, 25);
+        if (v != null && Math.abs(v - g) <= 10) { pos[k] = v; start = k; }
+      }
+      if (start < 0) return null;
+      for (const dir of [1, -1]) {
+        let last = pos[start];
+        for (let k = start + dir; k >= 0 && k < K; k += dir) {
+          const v = measure(k, last, 6);
+          if (v != null) { pos[k] = v; last = v; }
+        }
+      }
+      // 測れなかった帯（数字が重なった所・盤の外など）は前後から補う
+      const known = pos.map((v, k) => (v == null ? -1 : k)).filter((k) => k >= 0);
+      if (known.length < K * 0.5) return null;
+      for (let k = 0; k < K; k++) {
+        if (pos[k] != null) continue;
+        const lo = known.filter((q) => q < k).pop(), hi = known.find((q) => q > k);
+        pos[k] = lo == null ? pos[hi] : hi == null ? pos[lo] : pos[lo] + (pos[hi] - pos[lo]) * (k - lo) / (hi - lo);
+      }
+      // 少しならす（3つの中央値）
+      const sm = pos.map((v, k) => [pos[Math.max(0, k - 1)], v, pos[Math.min(K - 1, k + 1)]].sort((a, b) => a - b)[1]);
+      // 位置 b での線の位置
+      return (b) => {
+        const f = Math.min(K - 1, Math.max(0, (b - S / 2) / S));
+        const k0 = Math.floor(f), k1 = Math.min(K - 1, k0 + 1);
+        return sm[k0] + (sm[k1] - sm[k0]) * (f - k0);
+      };
+    };
+    const vx = [], hy = [];
+    for (let m = 0; m < 10; m++) {
+      const v = track(true, m), h = track(false, m);
+      if (!v || !h) return straight;
+      vx.push(v); hy.push(h);
+    }
+    const pts = [];
+    for (let n = 0; n < 10; n++) {
+      const row = [];
+      for (let m = 0; m < 10; m++) {
+        let x = P + m * CS, y = P + n * CS;
+        for (let it = 0; it < 4; it++) { x = vx[m](y); y = hy[n](x); }
+        row.push([x, y]);
+      }
+      pts.push(row);
+    }
+    // 交点の間隔がふつうのマスの大きさから大きく外れたら、見つけ方を信用しない
+    for (let n = 0; n < 10; n++) for (let m = 0; m < 9; m++) {
+      const dx = pts[n][m + 1][0] - pts[n][m][0], dy = pts[m + 1][n][1] - pts[m][n][1];
+      if (dx < CS * 0.6 || dx > CS * 1.4 || dy < CS * 0.6 || dy > CS * 1.4) return straight;
+    }
+    return pts;
+  }
+
   document.getElementById("crop-ok").addEventListener("click", async () => {
     cropEl.hidden = true;
     photoBox.classList.add("busy");
@@ -502,29 +617,38 @@
       sctx.drawImage(ocrImg, 0, 0, src.width, src.height);
       const px = sctx.getImageData(0, 0, src.width, src.height).data;
       const H = homography(corners.map(([x, y]) => [x * k, y * k]));
-      const N = 900, CS = N / 9;
-      const gray = new Uint8Array(N * N);
-      for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-        const [sx, sy] = H((i + 0.5) / N, (j + 0.5) / N);
+      const N = 900, CS = N / 9, P = 45, NP = N + 2 * P;
+      const toGray = (sx, sy) => {
         const xi = Math.min(src.width - 1, Math.max(0, Math.round(sx)));
         const yi = Math.min(src.height - 1, Math.max(0, Math.round(sy)));
         const o = (yi * src.width + xi) * 4;
-        gray[j * N + i] = 0.299 * px[o] + 0.587 * px[o + 1] + 0.114 * px[o + 2];
+        return 0.299 * px[o] + 0.587 * px[o + 1] + 0.114 * px[o + 2];
+      };
+      // まず四隅の外側に少し余白を付けてまっすぐにし、紙が波打って曲がった罫線を1本ずつたどる
+      const wide = new Uint8Array(NP * NP);
+      for (let j = 0; j < NP; j++) for (let i = 0; i < NP; i++) {
+        const [sx, sy] = H((i - P + 0.5) / N, (j - P + 0.5) / N);
+        wide[j * NP + i] = toGray(sx, sy);
+      }
+      const wthr = otsu(wide);
+      const wbin = new Uint8Array(NP * NP);
+      for (let i = 0; i < NP * NP; i++) wbin[i] = wide[i] < wthr ? 1 : 0;
+      // 交点（10×10）。見つからなければ四隅だけで決めたまっすぐな格子にする
+      const mesh = gridMesh(wbin, NP, P, N);
+      // 交点で囲まれたマスごとに写真から取り直す（曲がった罫線がまっすぐに並ぶ）
+      const gray = new Uint8Array(N * N);
+      for (let r = 0; r < 9; r++) for (let c = 0; c < 9; c++) {
+        const [ax, ay] = mesh[r][c], [bx, by] = mesh[r][c + 1], [cx, cy] = mesh[r + 1][c + 1], [dx, dy] = mesh[r + 1][c];
+        for (let j = 0; j < CS; j++) for (let i = 0; i < CS; i++) {
+          const s1 = (i + 0.5) / CS, t1 = (j + 0.5) / CS;
+          const wx = (1 - t1) * ((1 - s1) * ax + s1 * bx) + t1 * ((1 - s1) * dx + s1 * cx);
+          const wy = (1 - t1) * ((1 - s1) * ay + s1 * by) + t1 * ((1 - s1) * dy + s1 * cy);
+          const [sx, sy] = H((wx - P) / N, (wy - P) / N);
+          gray[(r * CS + j) * N + c * CS + i] = toGray(sx, sy);
+        }
       }
       // 大津の方法で「文字」と「紙」の境を決める
-      const hist = new Array(256).fill(0);
-      for (const g of gray) hist[g]++;
-      let sum = 0;
-      for (let t = 0; t < 256; t++) sum += t * hist[t];
-      let sB = 0, wB = 0, best = 0, thr = 128;
-      for (let t = 0; t < 256; t++) {
-        wB += hist[t];
-        if (!wB || wB === gray.length) continue;
-        sB += t * hist[t];
-        const mB = sB / wB, mF = (sum - sB) / (gray.length - wB);
-        const v = wB * (gray.length - wB) * (mB - mF) ** 2;
-        if (v > best) { best = v; thr = t; }
-      }
+      const thr = otsu(gray);
       // 盤の罫線を消す。変換後の画像では罫線がきっかり100px間隔の位置にあるとは
       // 限らないので、「文字」の画素を縦横に合計した山から罫線の位置を探して消す
       const clean = new Uint8Array(N * N);
