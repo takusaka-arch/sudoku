@@ -3,7 +3,8 @@
   // 使ったヒントの回数（ヒントを示せたときだけ数える）
   const hintsEl = document.getElementById("hints-used");
   let hintsUsed = 0, hintPts = 0;
-  // ヒントのポイント = そのヒントのレベル（次に注目するマスは1）。「答えと理由」は、理由に使った解き方のレベルの2倍
+  // ヒントのポイント = hintPoints(レベル)（01a-levels.js。やさしいヒントほど多い）。「答えと理由」はその2倍
+  function hintPoints(lv) { return lv ? Math.max(1, HINT_PTS_BASE - lv) : 0; }
   function hintLevel(label) {
     const k = hintKinds.find((x) => x.label === label);
     return (k && k.lv) || 0;
@@ -60,7 +61,7 @@
     if (!progress || sig === lastHint) return;
     lastHint = sig;
     hintsUsed++;
-    hintPts += pts === undefined ? hintLevel(hintKindNow) : pts;
+    hintPts += pts === undefined ? hintPoints(hintLevel(hintKindNow)) : pts;
     drawHints();
   }
   function drawHints() {

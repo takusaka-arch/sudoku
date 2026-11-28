@@ -546,7 +546,7 @@
       if (seen.has(key)) return false;
       if (!hintGate(TECH_LV["注目するマス"], () => runHint(full))) return true;
       seen.add(key);
-      countHint(true, (full ? 2 : 1) * TECH_LV["注目するマス"], full ? "" : key);
+      countHint(true, (full ? 2 : 1) * hintPoints(TECH_LV["注目するマス"]), full ? "" : key);
       if (full) cand.classList.add("hint");
       else cand.closest(".cell").classList.add("hint-cell");
       renderPad();
@@ -638,14 +638,14 @@
         if (!hintGate(rlv, () => runHint(full))) return;
         if (!full) {
           seen.add(ekey);
-          countHint(true, TECH_LV["注目するマス"], ekey);
+          countHint(true, hintPoints(rlv), ekey);
           at(r.i).classList.add("hint-cell");
           renderPad();
           workMsg.classList.remove("err");
           workMsg.textContent = `ヒント：薄い赤のマスに注目してください。（${"★".repeat(rlv)} の解き方を使います。「答えと理由」で、数字と理由を表示します）`;
           return;
         }
-        countHint(true, 2 * rlv);
+        countHint(true, 2 * hintPoints(rlv));
         for (const e of r.log) for (let d = 1; d <= 9; d++) if (e.m & (1 << d)) at(e.i).querySelector(`.cand[data-n="${d}"]`).classList.add("hint");
         mark(r.i, r.d);
         renderPad();
@@ -668,14 +668,14 @@
         if (!hintGate(plv, () => runHint(full))) return;
         if (!full) {
           seen.add(xkey);
-          countHint(true, TECH_LV["注目するマス"], xkey);
+          countHint(true, hintPoints(plv), xkey);
           for (const i of cellsOf) at(i).classList.add("hint-cell");
           renderPad();
           workMsg.classList.remove("err");
           workMsg.textContent = `ヒント：薄い赤のマスで、消せる候補があります。（${"★".repeat(plv)} の解き方を使います。「答えと理由」で、消せる候補と理由を表示します）`;
           return;
         }
-        countHint(true, 2 * plv);
+        countHint(true, 2 * hintPoints(plv));
         for (const e of part) for (let d = 1; d <= 9; d++) if (e.m & (1 << d)) at(e.i).querySelector(`.cand[data-n="${d}"]`).classList.add("hint");
         renderPad();
         const list = cellsOf.map((i) => `${name(i)}の「${part.filter((e) => e.i === i).flatMap((e) => [1, 2, 3, 4, 5, 6, 7, 8, 9].filter((d) => e.m & (1 << d))).join("・")}」`).join("、");
@@ -696,14 +696,14 @@
           if (!hintGate(TECH_LV[cname], () => runHint(full))) return;
           if (!full) {
             seen.add(skey);
-            countHint(true, TECH_LV["注目するマス"], skey);
+            countHint(true, hintPoints(TECH_LV[cname]), skey);
             at(best).classList.add("hint-cell");
             renderPad();
             workMsg.classList.remove("err");
             workMsg.textContent = `ヒント：薄い赤のマスに注目してください。（ここから先は${cname}が必要です）`;
             return;
           }
-          countHint(true, 2 * TECH_LV[cname]);
+          countHint(true, 2 * hintPoints(TECH_LV[cname]));
           mark(best, solution.sol[best]);
           renderPad();
           workMsg.classList.remove("err");
