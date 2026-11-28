@@ -1,0 +1,8 @@
+{
+  "name": "sudoku-build-tools",
+  "private": true,
+  "description": "tools/build.py が公開用の JS を terser で読みにくくするための道具",
+  "devDependencies": {
+    "terser": "5.39.0"
+  }
+}
