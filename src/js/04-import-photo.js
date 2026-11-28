@@ -179,16 +179,27 @@
     const w = img.naturalWidth, h = img.naturalHeight;
     corners = [[w * 0.08, h * 0.08], [w * 0.92, h * 0.08], [w * 0.92, h * 0.92], [w * 0.08, h * 0.92]];
     cropEl.hidden = false;
+    cornersMoved = false;
+    fitCrop();
+    findCorners(img);
+  }
+  // 写真の大きさに合わせて、画面に収まる表示の倍率を決めて描く
+  function fitCrop() {
+    const w = ocrImg.naturalWidth, h = ocrImg.naturalHeight;
     const maxW = Math.min(window.innerWidth - 64, 900), maxH = window.innerHeight * 0.68;
     cropScale = Math.min(maxW / w, maxH / h, 1);
     cropCanvas.width = Math.round(w * cropScale);
     cropCanvas.height = Math.round(h * cropScale);
-    cornersMoved = false;
     drawCrop();
-    // 盤面の外枠を自動で探し、見つかれば四隅の丸をそこへ動かす（手で動かしたあとは上書きしない）
+  }
+  // 盤面の外枠を自動で探し、見つかれば四隅の丸をそこへ動かす（手で動かしたあとは上書きしない）
+  let findingFor = null;
+  async function findCorners(img) {
+    findingFor = img;
     cropMsg.textContent = "盤面の外枠を探しています…";
     const found = await detectCorners(img).catch(() => null);
     if (ocrImg !== img || cropEl.hidden) return;
+    findingFor = null;
     if (found && !cornersMoved) {
       corners = found;
       drawCrop();
@@ -197,6 +208,36 @@
       cropMsg.textContent = cropHint;
     }
   }
+  // 写真を90度ずつ回す（dir = 1 で右回り、-1 で左回り）。四隅の丸もいっしょに回し、
+  // 左上・右上・右下・左下 の順を保つので、回したあとの向きのまま読み取られる
+  let rotating = false;
+  async function rotateCrop(dir) {
+    if (!ocrImg || rotating) return;
+    rotating = true;
+    try {
+      const w = ocrImg.naturalWidth, h = ocrImg.naturalHeight;
+      const can = document.createElement("canvas");
+      can.width = h; can.height = w;
+      const ctx = can.getContext("2d");
+      if (dir > 0) { ctx.translate(h, 0); ctx.rotate(Math.PI / 2); }
+      else { ctx.translate(0, w); ctx.rotate(-Math.PI / 2); }
+      ctx.drawImage(ocrImg, 0, 0);
+      const img = new Image();
+      img.src = can.toDataURL("image/jpeg", 0.95);
+      await img.decode();
+      const f = dir > 0 ? ([x, y]) => [h - y, x] : ([x, y]) => [y, w - x];
+      const [tl, tr, br, bl] = corners;
+      corners = dir > 0 ? [bl, tl, tr, br].map(f) : [tr, br, bl, tl].map(f);
+      const pending = findingFor === ocrImg;
+      ocrImg = img;
+      fitCrop();
+      // 外枠を探している途中だったら、回した写真で探し直す
+      if (pending) findCorners(img);
+    } catch (e) { /* 回せなかったときはそのまま */ }
+    finally { rotating = false; }
+  }
+  document.getElementById("crop-rot-l").addEventListener("click", () => rotateCrop(-1));
+  document.getElementById("crop-rot-r").addEventListener("click", () => rotateCrop(1));
 
   // OpenCV.js で写真の中のいちばん大きな四角形（盤面の外枠）を探し、四隅を 左上・右上・右下・左下 の順で返す
   const CV_URL = window.CV_URL || "https://cdn.jsdelivr.net/npm/@techstark/opencv-js@4.10.0-release.1/dist/opencv.js";

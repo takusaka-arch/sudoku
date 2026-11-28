@@ -316,6 +316,8 @@ button#done:focus-visible, button#edit:focus-visible, button#reset:focus-visible
 #board, #pad, .tut-menu-row { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 .crop-inner { background: var(--paper); color: var(--ink); border-radius: 8px; padding: 14px; display: grid; gap: 10px; max-width: 100%; justify-items: center; }
 .crop-inner p { margin: 0; font-size: 0.9rem; line-height: 1.6; }
+.crop-rot { align-items: center; justify-content: center; gap: 6px; flex-wrap: wrap; }
+.crop-rot-note { font-size: 0.8rem; color: var(--muted, #666); }
 /* 回答の方式の詳細説明（表） */
 .style-inner #style-box-title { font-size: 1.2rem; font-weight: 700; }
 .style-inner #style-close { justify-self: center; }
