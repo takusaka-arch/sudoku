@@ -15,6 +15,12 @@
   const MENU = isMouse ? "右クリック" : "長押し";
   // cells: 小さな盤のマス（数字 = 問題の数字）、target: 試してほしい候補 [マス, 数字]、goal: できたかの判定
   const tutSteps = [
+    { part: 0, title: "このアプリでできること", text: "数独を解くのを、いろいろな形で手伝います。", features: [
+      ["📷", "問題を用意する", ["新聞や本の問題を撮影して取り込む", "数字を自分で入力する", "レベルを選んで自動で作る"]],
+      ["✏️", "解く", ["候補メモを付けながら解く", "同じ数字をハイライトして探す", "途中で保存して、あとで続きを解く"]],
+      ["💡", "困ったとき", ["ヒントで次の解き方を教えてくれる", "答え合わせで、まちがいがないか確かめる", "正解への道筋を1手ずつ見る"]],
+      ["🎬", "ふり返る・送る", ["解いた順に再生する・動画に保存する", "LINEなどで友だちに問題を送る"]],
+    ] },
     { part: 0, title: "使い方ガイド", text: "使い方を、実際に試しながら説明します。どこから見ますか？", pick: true },
     { title: "1. 問題を登録する", text: `初級編（7ステップ）です。\n\n最初の画面の「問題を作る・登録する」から、次のどれかで問題を入れます。\n・自分で作る：数字を手で入力する（写真から読み取ることもできます）\n・自動で作る：レベルと問題の数字の数（17〜25個）を選ぶと新しい問題ができます。20個以下の問題は、アプリを開いている間に裏で作り置きします\n・問題ファイルを読み込む\n\n手で入力するときは、小さな数字を${TAP}すると問題の数字になります。全部入れたら「問題登録完了」→「回答スタート」です。`, part: 1,
       cells: [0], register: true, target: [0, "3"], ask: `下のマスの「3」を${TAP}して、問題の数字として入れてみてください。`,
@@ -114,7 +120,24 @@
       box.append(go2, use);
       tutDemo.appendChild(box);
     }
-    // 最初のページ: 初級編・中級編・上級編から選ぶ
+    // 最初のページ: このアプリでできることを分類して見せる
+    if (st.features) {
+      const box = document.createElement("div");
+      box.className = "tut-feat";
+      for (const [ico, name, items] of st.features) {
+        const g = document.createElement("div");
+        g.className = "tut-feat-g";
+        const h = document.createElement("p");
+        h.className = "tut-feat-h";
+        h.textContent = `${ico} ${name}`;
+        const ul = document.createElement("ul");
+        for (const it of items) { const li = document.createElement("li"); li.textContent = it; ul.appendChild(li); }
+        g.append(h, ul);
+        box.appendChild(g);
+      }
+      tutDemo.appendChild(box);
+    }
+    // 2ページ目: 初級編・中級編・上級編から選ぶ
     if (st.pick) {
       const box = document.createElement("div");
       box.className = "gen-levels tut-pick";
@@ -439,7 +462,7 @@
     if (tutIdx <= 0) return;
     // 各編の1ページ目で「前へ」を押したら、選ぶ画面に戻る
     const cur = tutSteps[tutIdx];
-    tutIdx = tutSteps.findIndex((x) => x.part === cur.part) === tutIdx ? 0 : tutIdx - 1;
+    tutIdx = cur.part && tutSteps.findIndex((x) => x.part === cur.part) === tutIdx ? tutSteps.findIndex((x) => x.pick) : tutIdx - 1;
     renderTut();
   });
   document.getElementById("tut-skip").addEventListener("click", () => { tutEl.hidden = true; });

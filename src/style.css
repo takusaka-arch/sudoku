@@ -450,6 +450,11 @@ button#done:focus-visible, button#edit:focus-visible, button#reset:focus-visible
 .tut-asm { flex-wrap: wrap; }
 .tut-asm .cand.as-c { box-shadow: inset 0 0 0 1.5px var(--asm); border-radius: 3px; }
 .tut-pick { width: 100%; }
+.tut-feat { display: grid; gap: 6px; width: 100%; text-align: left; }
+@media (min-width: 560px) { .tut-feat { grid-template-columns: 1fr 1fr; } }
+.tut-feat-g { border: 1.5px solid var(--line-cell); border-radius: 6px; padding: 6px 10px; background: var(--paper); }
+.tut-feat-h { margin: 0 0 2px; font-weight: 700; font-size: 0.95rem; }
+.tut-feat ul { margin: 0; padding-left: 1.1em; font-size: 0.85rem; line-height: 1.45; }
 .tut-more { flex-basis: 100%; display: grid; gap: 4px; padding-top: 10px; border-top: 1px solid var(--line-sub); font-size: 0.88rem; line-height: 1.6; }
 @keyframes tp-press { 0% { transform: scale(0.4); opacity: 0; } 8% { opacity: 1; } 22%, 88% { transform: scale(1.25); opacity: 1; } 100% { transform: scale(1.25); opacity: 0; } }
 @keyframes tp-menu { 0%, 22% { opacity: 0.25; transform: translateY(6px); } 30%, 92% { opacity: 1; transform: none; } 100% { opacity: 0.25; transform: translateY(6px); } }
