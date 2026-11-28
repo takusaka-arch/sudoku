@@ -317,6 +317,7 @@ button#done:focus-visible, button#edit:focus-visible, button#reset:focus-visible
 .crop-inner { background: var(--paper); color: var(--ink); border-radius: 8px; padding: 14px; display: grid; gap: 10px; max-width: 100%; justify-items: center; }
 .crop-inner p { margin: 0; font-size: 0.9rem; line-height: 1.6; }
 .crop-rot { align-items: center; justify-content: center; gap: 6px; flex-wrap: wrap; }
+#cam-video { display: block; width: min(720px, calc(100vw - 60px)); max-height: calc(100vh - 170px); background: #000; border-radius: 4px; object-fit: contain; }
 .crop-rot-note { font-size: 0.8rem; color: var(--muted, #666); }
 /* 回答の方式の詳細説明（表） */
 .style-inner #style-box-title { font-size: 1.2rem; font-weight: 700; }
@@ -663,6 +664,8 @@ p.msg:empty { display: none; }
 .photo input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .photo label.btn { display: inline-block; }
 .photo label.btn:focus-within { outline: 3px solid var(--answer); outline-offset: 2px; }
+.photo label.btn.off { opacity: 0.4; cursor: default; pointer-events: none; }
+.photo p.cam-note { font-size: 0.8rem; margin-top: -4px; }
 .photo.busy label.btn { opacity: 0.5; pointer-events: none; }
 .photo p b { color: var(--ink); }
 .photo p { margin: 0; font-size: 0.85rem; line-height: 1.6; color: var(--muted); }

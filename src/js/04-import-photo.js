@@ -62,6 +62,97 @@
   // カメラ撮影でも画像ファイルでも同じように読み取る
   photoInput.addEventListener("change", () => readPhoto(photoInput));
   photoFile.addEventListener("change", () => readPhoto(photoFile));
+  // PC（マウスで使う端末）では「カメラで撮影」で PC のカメラの映像を出し、「決定」でその瞬間を写真にする（ver.281）
+  // スマホ・タブレットは今まで通り、端末のカメラアプリが開く（input の capture）
+  const camLabel = document.getElementById("photo-cam"), camNote = document.getElementById("cam-note");
+  const camEl = document.getElementById("cam"), camVideo = document.getElementById("cam-video");
+  const camOk = document.getElementById("cam-ok"), camMsg = document.getElementById("cam-msg"), camHint = camMsg.textContent;
+  const pcCam = !matchMedia("(pointer: coarse)").matches;
+  const CAM_NO_PAGE = "この画面ではカメラを使えないため、「カメラで撮影」は使えません。";
+  const CAM_NO_DEV = "この PC にはカメラが見つからないため、「カメラで撮影」は使えません。";
+  const CAM_DENIED = "カメラの使用が許可されていないため、「カメラで撮影」は使えません。ブラウザの設定でこのページのカメラを許可すると使えます。";
+  let camStream = null, camTry = 0, camOff = "";
+  function setCamOff(msg) {
+    camOff = msg;
+    camLabel.classList.toggle("off", !!msg);
+    camLabel.setAttribute("aria-disabled", msg ? "true" : "false");
+    photoInput.disabled = !!msg;
+    camNote.hidden = !msg;
+    camNote.textContent = msg;
+  }
+  async function checkCam() {
+    if (!pcCam) return;
+    const md = navigator.mediaDevices;
+    if (!md?.getUserMedia || !window.isSecureContext) return setCamOff(CAM_NO_PAGE);
+    try { if (document.featurePolicy && !document.featurePolicy.allowsFeature("camera")) return setCamOff(CAM_NO_PAGE); } catch (e) { /* 調べられない */ }
+    try {
+      if (md.enumerateDevices && !(await md.enumerateDevices()).some((d) => d.kind === "videoinput")) return setCamOff(CAM_NO_DEV);
+    } catch (e) { /* 調べられないときは押したときに確かめる */ }
+    try {
+      const st = await navigator.permissions?.query({ name: "camera" });
+      if (st) {
+        st.onchange = checkCam;
+        if (st.state === "denied") return setCamOff(CAM_DENIED);
+      }
+    } catch (e) { /* camera の許可を調べられないブラウザ */ }
+    setCamOff("");
+  }
+  checkCam();
+  navigator.mediaDevices?.addEventListener?.("devicechange", checkCam);
+  photoInput.addEventListener("click", (e) => {
+    if (!pcCam) return;
+    e.preventDefault();
+    if (!camOff) openCam();
+  });
+  function stopCam() {
+    camStream?.getTracks().forEach((t) => t.stop());
+    camStream = null;
+    camVideo.srcObject = null;
+  }
+  function closeCam() {
+    camTry++;
+    stopCam();
+    camEl.hidden = true;
+  }
+  async function openCam() {
+    if (photoBox.hidden || photoBox.classList.contains("busy") || !camEl.hidden) return;
+    const my = ++camTry;
+    photoStatus.classList.remove("err", "warn");
+    photoStatus.textContent = photoHint;
+    camOk.disabled = true;
+    camMsg.textContent = "カメラを準備しています…（許可を求められたら「許可」を押してください）";
+    camEl.hidden = false;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1920 }, height: { ideal: 1080 }, facingMode: "environment" }, audio: false });
+      if (my !== camTry) { stream.getTracks().forEach((t) => t.stop()); return; }
+      camStream = stream;
+      camVideo.srcObject = stream;
+      await camVideo.play().catch(() => {});
+      camMsg.textContent = camHint;
+      camOk.disabled = false;
+      camOk.focus();
+    } catch (e) {
+      if (my !== camTry) return;
+      closeCam();
+      photoStatus.classList.add("err");
+      const n = e && e.name;
+      if (n === "NotFoundError" || n === "OverconstrainedError" || n === "DevicesNotFoundError") { setCamOff(CAM_NO_DEV); photoStatus.textContent = CAM_NO_DEV; }
+      else if (n === "NotAllowedError" || n === "SecurityError" || n === "PermissionDeniedError") { setCamOff(CAM_DENIED); photoStatus.textContent = CAM_DENIED; }
+      else if (n === "NotReadableError" || n === "TrackStartError") photoStatus.textContent = "カメラを使えませんでした。ほかのアプリがカメラを使っていないか確かめて、もう一度押してください。";
+      else photoStatus.textContent = "カメラを使えませんでした。もう一度押すか、「画像ファイルを選ぶ」を使ってください。";
+    }
+  }
+  camOk.addEventListener("click", () => {
+    const w = camVideo.videoWidth, h = camVideo.videoHeight;
+    if (!w || !h) return;
+    const cv = document.createElement("canvas");
+    cv.width = w; cv.height = h;
+    cv.getContext("2d").drawImage(camVideo, 0, 0, w, h);
+    closeCam();
+    cv.toBlob((b) => { if (b) readImage(new File([b], "camera.jpg", { type: "image/jpeg" })); }, "image/jpeg", 0.92);
+  });
+  document.getElementById("cam-cancel").addEventListener("click", closeCam);
+  camEl.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.preventDefault(); closeCam(); } });
   // クリップボードの画像を読み取る（ボタン、または Ctrl+V / ⌘V）
   document.getElementById("photo-paste").addEventListener("click", async () => {
     photoStatus.classList.remove("err", "warn");
