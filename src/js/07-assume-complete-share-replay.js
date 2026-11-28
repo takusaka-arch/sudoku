@@ -355,9 +355,99 @@
     replayMenu.hidden = true;
     replayBtn.setAttribute("aria-expanded", "false");
   }
+  // ===== 再生の操作（ver.278）: 速さ・一時停止・1コマ戻る／進む・位置のつまみ =====
+  // 再生の位置 t だけを覚えておき、盤はいつも t から作り直す（戻っても候補の消え方と理由が同じに出る）。
+  // 数字だけ: t = 0〜n（t 手目まで出す）。候補も表示: t = 0 は最初の盤、2k+1 = k+1手目を入れる前、2k+2 = 入れた後、2n+1 = 最後
+  const rpCtl = document.getElementById("rp-ctl"), rpPrev = document.getElementById("rp-prev"), rpPlay = document.getElementById("rp-play"), rpNext = document.getElementById("rp-next");
+  const rpPos = document.getElementById("rp-pos"), rpSpeedBox = document.getElementById("rp-speed");
+  const RP_SPEED_KEY = "sudoku-replay-speed";
+  const RP_SPEEDS = { slow: 1.7, mid: 1, fast: 0.5, vfast: 0.25 }; // 待ち時間にかける数
+  let rp = null; // { rd, withCand, cells, t, max, playing }
+  let rpSpeed = "mid";
+  try { const sv = localStorage.getItem(RP_SPEED_KEY); if (sv in RP_SPEEDS) rpSpeed = sv; } catch (e) {}
+  const rpSpeedBtns = [...rpSpeedBox.querySelectorAll("button")];
+  const rpShowSpeed = () => rpSpeedBtns.forEach((b) => b.setAttribute("aria-pressed", b.dataset.sp === rpSpeed ? "true" : "false"));
+  rpShowSpeed();
+  // 今の位置を見せる時間（ミリ秒）
+  function rpDur(t) {
+    const base = !rp.withCand ? 800 : t === 0 ? 1200 : t % 2 ? 1300 : 900;
+    return base * RP_SPEEDS[rpSpeed];
+  }
+  function rpRender() {
+    const { rd, withCand, cells, t, max } = rp, n = rd.steps.length;
+    const endText = rd.end.v.every((x) => x) ? "完成です" : "ここまでです";
+    if (!withCand) {
+      rd.steps.forEach((s, k) => { cells[s.i].classList.toggle("rp-wait", k >= t); cells[s.i].classList.toggle("rp-now", k === t - 1); });
+      prompt.textContent = `再生中：${t} / ${n}` + (t === max ? `　${endText}` : "");
+    } else if (t === 0) {
+      showRpFrame(rd, -1, "look");
+      prompt.textContent = `再生中：0 / ${n}　問題の数字で消える候補を消した盤です`;
+    } else if (t === max) {
+      showRpFrame(rd, n, "look");
+      prompt.textContent = `再生中：${n} / ${n}　${endText}`;
+    } else {
+      const k = (t - 1) >> 1;
+      showRpFrame(rd, k, (t - 1) % 2 ? "put" : "look");
+      // 理由は盤のすぐ下の表示に出す（スマホでもスクロールせずに読めるように）
+      prompt.textContent = `再生中：${k + 1} / ${n}　${rd.frames[k].text}`;
+    }
+    rpPos.max = max;
+    rpPos.value = t;
+    rpPrev.disabled = t === 0;
+    rpNext.disabled = t === max;
+    rpPlay.textContent = rp.playing ? "⏸ 一時停止" : t === max ? "▶ 最初から" : "▶ 再生";
+  }
+  function rpSchedule() {
+    clearTimeout(replayTimer);
+    replayTimer = rp && rp.playing ? setTimeout(rpTick, rpDur(rp.t)) : null;
+  }
+  function rpTick() {
+    if (!rp) return;
+    if (board.dataset.mode !== "replay") return stopReplay();
+    if (rp.t < rp.max) rp.t++;
+    if (rp.t >= rp.max) rp.playing = false;
+    rpRender();
+    rpSchedule();
+  }
+  // 1コマ戻る・進む、つまみで動かす（動いていたら一時停止する）
+  function rpGo(t) {
+    if (!rp) return;
+    rp.playing = false;
+    rp.t = Math.max(0, Math.min(rp.max, t));
+    rpRender();
+    rpSchedule();
+  }
+  function rpToggle() {
+    if (!rp) return;
+    if (rp.playing) rp.playing = false;
+    else { if (rp.t >= rp.max) rp.t = 0; rp.playing = true; }
+    rpRender();
+    rpSchedule();
+  }
+  rpPrev.addEventListener("click", () => rp && rpGo(rp.t - 1));
+  rpNext.addEventListener("click", () => rp && rpGo(rp.t + 1));
+  rpPlay.addEventListener("click", rpToggle);
+  rpPos.addEventListener("input", () => rpGo(+rpPos.value));
+  rpSpeedBtns.forEach((b) => b.addEventListener("click", () => {
+    rpSpeed = b.dataset.sp;
+    try { localStorage.setItem(RP_SPEED_KEY, rpSpeed); } catch (e) {}
+    rpShowSpeed();
+    rpSchedule(); // 待っている途中なら、新しい速さで待ち直す
+  }));
+  // パソコンのキー: ← 1コマ戻る / → 1コマ進む / スペース 一時停止・再生
+  document.addEventListener("keydown", (e) => {
+    if (!rp || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.target.closest && e.target.closest("input, select, textarea")) return;
+    if (!rpv.hidden) return;
+    if (e.key === "ArrowLeft") { e.preventDefault(); rpGo(rp.t - 1); }
+    else if (e.key === "ArrowRight") { e.preventDefault(); rpGo(rp.t + 1); }
+    else if (e.key === " " && !(e.target.closest && e.target.closest("button"))) { e.preventDefault(); rpToggle(); }
+  });
   function stopReplay() {
     clearTimeout(replayTimer);
     replayTimer = null;
+    rp = null;
+    rpCtl.hidden = true;
     closeReplayMenu();
     board.querySelectorAll(".cell.rp-wait, .cell.rp-now, .cell.rp-cc, .cell.rp-unit").forEach((c) => c.classList.remove("rp-wait", "rp-now", "rp-cc", "rp-unit"));
     board.querySelectorAll(".rp-one, .rp-gone, .rp-out").forEach((x) => x.classList.remove("rp-one", "rp-gone", "rp-out"));
@@ -366,6 +456,7 @@
     if (board.dataset.mode === "replay") {
       board.querySelectorAll(".cell.tent").forEach((c) => { c.querySelector(".big").textContent = c.querySelector(".cand.sure")?.dataset.n || ""; });
       board.dataset.mode = replayFrom;
+      if (replayFrom === "paused") replayBtn.disabled = true;
       prompt.textContent = replayPrompt;
       renderPad();
     }
@@ -385,49 +476,19 @@
     try { localStorage.setItem(RP_CAND_KEY, withCand ? "1" : "0"); } catch (e) {}
     const rd = replayPrep();
     if (!rd) return;
-    const cells = rpCells(), n = rd.steps.length;
+    const n = rd.steps.length;
     replayFrom = board.dataset.mode;
     replayPrompt = prompt.textContent;
     selectCell(null);
     board.dataset.mode = "replay";
     renderPad();
-    replayBtn.textContent = "再生を止める";
-    prompt.textContent = `再生中：0 / ${n}`;
-    if (!withCand) {
-      rd.steps.forEach((s) => cells[s.i].classList.add("rp-wait"));
-      let k = 0;
-      const tick = () => {
-        if (board.dataset.mode !== "replay") return stopReplay();
-        board.querySelectorAll(".cell.rp-now").forEach((c) => c.classList.remove("rp-now"));
-        if (k >= n) return stopReplay();
-        cells[rd.steps[k].i].classList.remove("rp-wait");
-        cells[rd.steps[k].i].classList.add("rp-now");
-        k++;
-        prompt.textContent = `再生中：${k} / ${n}`;
-        replayTimer = setTimeout(tick, 800);
-      };
-      replayTimer = setTimeout(tick, 800);
-      return;
-    }
-    board.setAttribute("data-rp-cand", "");
-    prompt.textContent = `再生中：0 / ${n}　問題の数字で消える候補を消した盤です`;
-    showRpFrame(rd, -1, "look");
-    let k = 0, phase = "look";
-    const tick = () => {
-      if (board.dataset.mode !== "replay") return stopReplay();
-      if (k >= n) {
-        board.querySelectorAll(".rp-now").forEach((c) => c.classList.remove("rp-now"));
-        prompt.textContent = `再生中：${n} / ${n}　${rd.end.v.every((x) => x) ? "完成です" : "ここまでです"}`;
-        replayTimer = setTimeout(stopReplay, 2500);
-        return;
-      }
-      showRpFrame(rd, k, phase);
-      // 理由は盤のすぐ下の表示に出す（スマホでもスクロールせずに読めるように）
-      prompt.textContent = `再生中：${k + 1} / ${n}　${rd.frames[k].text}`;
-      if (phase === "look") { phase = "put"; replayTimer = setTimeout(tick, 1300); }
-      else { phase = "look"; k++; replayTimer = setTimeout(tick, 900); }
-    };
-    replayTimer = setTimeout(tick, 1200);
+    replayBtn.textContent = "再生を終わる";
+    replayBtn.disabled = false; // 一時停止中は再生ボタンが押せないので、再生中だけ押せるようにする
+    board.toggleAttribute("data-rp-cand", withCand);
+    rp = { rd, withCand, cells: rpCells(), t: 0, max: withCand ? 2 * n + 1 : n, playing: true };
+    rpCtl.hidden = false;
+    rpRender();
+    rpSchedule();
   }
   // 再生ボタン: 再生中なら止める。止まっているときは メニュー（数字だけ・候補も表示・動画に保存）
   const replayKinds = [
@@ -450,7 +511,7 @@
     replayMenu.appendChild(b);
   });
   replayBtn.addEventListener("click", () => {
-    if (replayTimer) return stopReplay();
+    if (rp) return stopReplay();
     if (!replayMenu.hidden) return closeReplayMenu();
     for (const id of ["hint-menu", "view-menu", "snap-menu"]) document.getElementById(id).hidden = true;
     replayMenu.hidden = false;

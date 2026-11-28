@@ -873,6 +873,29 @@ body.path-open { overflow: hidden; }
 .board[data-rp-cand] .cell.rp-unit:not(.rp-cc) { background: var(--peer-bg); }
 .board[data-rp-cand] .cell.rp-unit.rp-cc .cand { background: var(--peer-bg); }
 .board[data-rp-cand] .cell.rp-now.rp-cc .cand:not(.rp-one) { background: var(--sel-bg); }
+/* 再生の操作（ver.278） */
+.rp-ctl { flex: 1 1 100%; display: grid; gap: 8px; padding: 8px 10px; border: 1.5px solid var(--line-sub); border-radius: 8px; background: var(--paper); }
+.rp-ctl[hidden] { display: none; }
+.rp-ctl .rp-row { display: flex; gap: 8px; align-items: center; justify-content: center; flex-wrap: wrap; }
+.rp-ctl .rp-row:first-child .btn { flex: 1 1 0; min-width: 0; max-width: 160px; justify-content: center; padding-top: 8px; padding-bottom: 8px; margin: 0; }
+.rp-ctl #rp-pos { width: 100%; margin: 0; accent-color: var(--answer); }
+.rp-ctl .rp-speed { gap: 6px; }
+.rp-ctl .rp-speed-h { font-size: 0.85rem; font-weight: 700; color: var(--muted); }
+.rp-ctl .rp-speed .btn { margin: 0; }
+.rp-ctl .rp-speed .btn[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+/* 理由の長さで操作ボタンが上下に動かないよう、再生中は状態表示を3行分の高さにそろえる */
+body:has(#rp-ctl:not([hidden])) #prompt { min-height: calc(4.5em + 20px); box-sizing: border-box; line-height: 1.5; }
+/* 折りたたみスマホを開いたとき（左の列が狭い）も、速さは小さめのボタンで1行に */
+body.fold .rp-ctl .rp-speed { gap: 4px; }
+body.fold .rp-ctl .rp-speed-h { display: none; }
+body.fold .rp-ctl .rp-speed .btn, :root body.fold .rp-ctl .rp-speed .btn.small { padding: 5px 6px; font-size: 0.8rem; letter-spacing: 0; white-space: nowrap; }
+@media (max-width: 760px) {
+  .bar .rp-ctl { order: 11; margin-bottom: 8px; }
+  .rp-ctl .rp-speed { gap: 4px; }
+  .rp-ctl .rp-speed .btn, :root .rp-ctl .rp-speed .btn.small { padding: 5px 6px; font-size: 0.8rem; letter-spacing: 0; white-space: nowrap; }
+  .rp-ctl .rp-speed-h { white-space: nowrap; font-size: 0.8rem; }
+  @media (max-width: 400px) { .rp-ctl .rp-speed-h { display: none; } } /* 狭いスマホでは「速さ」を省いて1行に収める */
+}
 /* 再生を動画に保存 */
 .rpv-inner { width: min(440px, 100%); box-sizing: border-box; max-height: calc(100dvh - 32px); overflow-y: auto; }
 .rpv-inner .rpv-title { font-size: 1.2rem; font-weight: 700; }
