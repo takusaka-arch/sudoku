@@ -48,7 +48,7 @@
   document.getElementById("go-settings").addEventListener("click", () => {
     if (!settingsReturn) settingsReturn = { page: startPanel.dataset.page };
   }, true);
-  // 設定の各項目：名前を押すと詳細を開く（開くのは1つだけ。もう一度押すと閉じる）。設定を開いた直後は「起動するとき」を開いておく
+  // 設定の各項目：名前を押すと詳細を開く（開くのは1つだけ。もう一度押すと閉じる）。設定を開いた直後は「起動画面」を開いておく
   const setSecs = [...document.querySelectorAll(".set-sec")];
   function openSetSec(sec) {
     for (const s of setSecs) {

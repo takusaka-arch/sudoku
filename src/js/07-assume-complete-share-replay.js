@@ -361,10 +361,10 @@
   const rpCtl = document.getElementById("rp-ctl"), rpPrev = document.getElementById("rp-prev"), rpPlay = document.getElementById("rp-play"), rpNext = document.getElementById("rp-next");
   const rpPos = document.getElementById("rp-pos"), rpSpeedBox = document.getElementById("rp-speed");
   const RP_SPEED_KEY = "sudoku-replay-speed";
-  const RP_SPEEDS = { slow: 1.7, mid: 1, fast: 0.5, vfast: 0.25 }; // 待ち時間にかける数
+  const RP_SPEEDS = { slow: 1.7, mid: 1, fast: 0.5 }; // 待ち時間にかける数
   let rp = null; // { rd, withCand, cells, t, max, playing }
   let rpSpeed = "mid";
-  try { const sv = localStorage.getItem(RP_SPEED_KEY); if (sv in RP_SPEEDS) rpSpeed = sv; } catch (e) {}
+  try { const sv = localStorage.getItem(RP_SPEED_KEY); if (sv === "vfast") rpSpeed = "fast"; else if (sv in RP_SPEEDS) rpSpeed = sv; } catch (e) {} // 「とてもはやい」はなくした（ver.279）
   const rpSpeedBtns = [...rpSpeedBox.querySelectorAll("button")];
   const rpShowSpeed = () => rpSpeedBtns.forEach((b) => b.setAttribute("aria-pressed", b.dataset.sp === rpSpeed ? "true" : "false"));
   rpShowSpeed();
