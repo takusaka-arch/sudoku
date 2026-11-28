@@ -270,52 +270,366 @@
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   });
-  // 再生: 確定候補を、最後に確定した順に1マスずつ出していく
+  // ===== 再生 =====
+  // 確定候補を、確定した順に1マスずつ出していく。「候補も表示」では、問題の数字とそれまでに入れた数字から
+  // 行・列・ブロックで消える候補を消した盤を見せ、「候補が1つだけ」「この行で入るのはここだけ」などの理由も出す
+  // （候補はその人が消した印ではなく、数字から計算したもの。ほかの解き方で決めたマスは「ほかの解き方」と出す）
   const replayBtn = document.getElementById("replay");
+  const replayMenu = document.getElementById("replay-menu");
+  const RP_CAND_KEY = "sudoku-replay-cand";
   let replayTimer = null;
   let replayFrom = "", replayPrompt = "";
+  const RP_PEERS = [...Array(81).keys()].map((i) => {
+    const r = Math.floor(i / 9), c = i % 9, b = Math.floor(r / 3) * 3 + Math.floor(c / 3), s = new Set();
+    for (let k = 0; k < 9; k++) { s.add(r * 9 + k); s.add(k * 9 + c); s.add((Math.floor(b / 3) * 3 + Math.floor(k / 3)) * 9 + (b % 3) * 3 + (k % 3)); }
+    s.delete(i);
+    return [...s];
+  });
+  const rpUnit = (u, n) => [...Array(9).keys()].map((k) => (u === 0 ? n * 9 + k : u === 1 ? k * 9 + n : (Math.floor(n / 3) * 3 + Math.floor(k / 3)) * 9 + (n % 3) * 3 + (k % 3)));
+  const rpUnitName = (u, n) => (u === 0 ? `${n + 1}行目` : u === 1 ? `${n + 1}列目` : `${BOX_NAMES[n]}のブロック`);
+  // マスを 行×9+列 の順に並べる（盤の DOM はブロックごとの順なので）
+  const rpCells = () => { const a = []; board.querySelectorAll(".cell").forEach((c) => { a[c.dataset.row * 9 + +c.dataset.col] = c; }); return a; };
+  const rpCount = (m) => { let n = 0; for (let d = 1; d <= 9; d++) if (m & (1 << d)) n++; return n; };
+  // 再生する手と、1手ごとの盤・候補・理由をまとめて作る
+  function replayData() {
+    const cells = rpCells();
+    const steps = cells.map((c, i) => ({ i, o: sureOrder[i] })).filter((x) => x.o && cells[x.i].classList.contains("tent")).sort((a, b) => a.o.seq - b.o.seq).map((x) => ({ i: x.i, d: +x.o.d }));
+    const inSteps = new Set(steps.map((s) => s.i));
+    // 問題の数字（順番の記録がない確定候補も、最初から入っていたものとして扱う）
+    const v0 = cells.map((c, i) => (c.classList.contains("fixed") && c.dataset.value ? +c.dataset.value : !inSteps.has(i) && c.classList.contains("tent") ? +c.querySelector(".big").textContent || 0 : 0));
+    const given = cells.map((c) => c.classList.contains("given"));
+    const v = v0.slice();
+    const candOf = () => v.map((x, i) => {
+      if (x) return 0;
+      let m = 0x3fe;
+      for (const j of RP_PEERS[i]) if (v[j]) m &= ~(1 << v[j]);
+      return m;
+    });
+    const start = { v: v0.slice(), cand: candOf() };
+    const frames = steps.map((s) => {
+      const cand = candOf(), r = Math.floor(s.i / 9), c = s.i % 9, at = `${r + 1}行${c + 1}列`;
+      let unit = null, text;
+      if (!(cand[s.i] & (1 << s.d))) text = `${at}に「${s.d}」を入れました（同じ行・列・ブロックに「${s.d}」がすでにあります）`;
+      else if (rpCount(cand[s.i]) === 1) text = `${at}：入る数字が「${s.d}」だけになったので「${s.d}」に決まります`;
+      else {
+        for (const [u, n] of [[2, Math.floor(r / 3) * 3 + Math.floor(c / 3)], [0, r], [1, c]]) {
+          const cs = rpUnit(u, n);
+          if (cs.filter((j) => cand[j] & (1 << s.d)).length === 1) { unit = cs; text = `${at}：${rpUnitName(u, n)}で「${s.d}」が入るのはここだけなので「${s.d}」に決まります`; break; }
+        }
+        if (!unit) text = `${at}：ほかの解き方で「${s.d}」に決まりました（候補は ${[1, 2, 3, 4, 5, 6, 7, 8, 9].filter((d) => cand[s.i] & (1 << d)).join("・")}）`;
+      }
+      const gone = RP_PEERS[s.i].filter((j) => cand[j] & (1 << s.d));
+      const f = { i: s.i, d: s.d, v: v.slice(), cand, unit, gone, text };
+      v[s.i] = s.d;
+      return f;
+    });
+    return { steps, frames, given, start, end: { v: v.slice(), cand: candOf() } };
+  }
+  // 盤に1コマを出す。phase: "look" = 入れる前（理由のマスを強調）, "put" = 入れた直後（消える候補を赤で示す）
+  function showRpFrame(rd, k, phase) {
+    const cells = rpCells();
+    const f = rd.frames[k] || null, st = k < 0 ? rd.start : f || rd.end;
+    const v = phase === "put" && f ? f.v.map((x, i) => (i === f.i ? f.d : x)) : st.v;
+    board.querySelectorAll(".rp-now, .rp-unit, .rp-one, .rp-gone, .rp-out").forEach((x) => x.classList.remove("rp-now", "rp-unit", "rp-one", "rp-gone", "rp-out"));
+    cells.forEach((c, i) => {
+      if (rd.given[i]) return;
+      c.classList.toggle("rp-cc", !v[i]);
+      c.classList.remove("rp-wait");
+      if (v[i] && c.classList.contains("tent")) c.querySelector(".big").textContent = v[i];
+      if (!v[i]) c.querySelectorAll(".cand").forEach((x) => {
+        const d = +x.dataset.n;
+        const on = st.cand[i] & (1 << d);
+        const goneNow = phase === "put" && f && d === f.d && f.gone.includes(i);
+        x.classList.toggle("rp-out", !on);
+        x.classList.toggle("rp-gone", !!goneNow);
+      });
+    });
+    if (!f) return;
+    cells[f.i].classList.add("rp-now");
+    if (phase === "look") {
+      (f.unit || []).forEach((j) => { if (j !== f.i) cells[j].classList.add("rp-unit"); });
+      cells[f.i].querySelector(`.cand[data-n="${f.d}"]`)?.classList.add("rp-one");
+    }
+  }
+  function closeReplayMenu() {
+    replayMenu.hidden = true;
+    replayBtn.setAttribute("aria-expanded", "false");
+  }
   function stopReplay() {
-    clearInterval(replayTimer);
+    clearTimeout(replayTimer);
     replayTimer = null;
-    board.querySelectorAll(".cell.rp-wait, .cell.rp-now").forEach((c) => c.classList.remove("rp-wait", "rp-now"));
-    replayBtn.textContent = "再生";
+    closeReplayMenu();
+    board.querySelectorAll(".cell.rp-wait, .cell.rp-now, .cell.rp-cc, .cell.rp-unit").forEach((c) => c.classList.remove("rp-wait", "rp-now", "rp-cc", "rp-unit"));
+    board.querySelectorAll(".rp-one, .rp-gone, .rp-out").forEach((x) => x.classList.remove("rp-one", "rp-gone", "rp-out"));
+    board.removeAttribute("data-rp-cand");
+    replayBtn.textContent = "再生 ▾";
     if (board.dataset.mode === "replay") {
+      board.querySelectorAll(".cell.tent").forEach((c) => { c.querySelector(".big").textContent = c.querySelector(".cand.sure")?.dataset.n || ""; });
       board.dataset.mode = replayFrom;
       prompt.textContent = replayPrompt;
       renderPad();
     }
   }
-  // 解いている途中でも再生できる（再生のあいだは一時停止にし、終わったら一時停止のまま戻る）
-  function startReplay() {
+  // 再生の前に、解いている途中なら一時停止にする（終わったら一時停止のまま戻る）。再生できないときは null
+  function replayPrep() {
     stopReplay();
     clearBox.hidden = true;
     if (board.dataset.mode === "solve") pause.click();
-    if (!["paused", "complete"].includes(board.dataset.mode)) return;
-    const cells = [...board.querySelectorAll(".cell")];
-    const steps = cells.map((c) => ({ c, o: sureOrder[c.dataset.row * 9 + +c.dataset.col] })).filter((x) => x.o && x.c.classList.contains("tent")).sort((a, b) => a.o.seq - b.o.seq).map((x) => x.c);
-    if (!steps.length) { workMsg.textContent = "まだ確定候補がないので、再生するものがありません。"; return; }
+    if (!["paused", "complete"].includes(board.dataset.mode)) return null;
+    const rd = replayData();
+    if (!rd.steps.length) { workMsg.textContent = "まだ確定候補がないので、再生するものがありません。"; return null; }
+    return rd;
+  }
+  function startReplay(withCand) {
+    if (typeof withCand !== "boolean") { try { withCand = localStorage.getItem(RP_CAND_KEY) !== "0"; } catch (e) { withCand = true; } }
+    try { localStorage.setItem(RP_CAND_KEY, withCand ? "1" : "0"); } catch (e) {}
+    const rd = replayPrep();
+    if (!rd) return;
+    const cells = rpCells(), n = rd.steps.length;
     replayFrom = board.dataset.mode;
     replayPrompt = prompt.textContent;
     selectCell(null);
     board.dataset.mode = "replay";
     renderPad();
-    steps.forEach((c) => c.classList.add("rp-wait"));
     replayBtn.textContent = "再生を止める";
-    let k = 0;
-    prompt.textContent = `再生中：0 / ${steps.length}`;
-    replayTimer = setInterval(() => {
+    prompt.textContent = `再生中：0 / ${n}`;
+    if (!withCand) {
+      rd.steps.forEach((s) => cells[s.i].classList.add("rp-wait"));
+      let k = 0;
+      const tick = () => {
+        if (board.dataset.mode !== "replay") return stopReplay();
+        board.querySelectorAll(".cell.rp-now").forEach((c) => c.classList.remove("rp-now"));
+        if (k >= n) return stopReplay();
+        cells[rd.steps[k].i].classList.remove("rp-wait");
+        cells[rd.steps[k].i].classList.add("rp-now");
+        k++;
+        prompt.textContent = `再生中：${k} / ${n}`;
+        replayTimer = setTimeout(tick, 800);
+      };
+      replayTimer = setTimeout(tick, 800);
+      return;
+    }
+    board.setAttribute("data-rp-cand", "");
+    prompt.textContent = `再生中：0 / ${n}　問題の数字で消える候補を消した盤です`;
+    showRpFrame(rd, -1, "look");
+    let k = 0, phase = "look";
+    const tick = () => {
       if (board.dataset.mode !== "replay") return stopReplay();
-      board.querySelectorAll(".cell.rp-now").forEach((c) => c.classList.remove("rp-now"));
-      if (k >= steps.length) return stopReplay();
-      steps[k].classList.remove("rp-wait");
-      steps[k].classList.add("rp-now");
-      k++;
-      prompt.textContent = `再生中：${k} / ${steps.length}`;
-    }, 800);
+      if (k >= n) {
+        board.querySelectorAll(".rp-now").forEach((c) => c.classList.remove("rp-now"));
+        prompt.textContent = `再生中：${n} / ${n}　${rd.end.v.every((x) => x) ? "完成です" : "ここまでです"}`;
+        replayTimer = setTimeout(stopReplay, 2500);
+        return;
+      }
+      showRpFrame(rd, k, phase);
+      // 理由は盤のすぐ下の表示に出す（スマホでもスクロールせずに読めるように）
+      prompt.textContent = `再生中：${k + 1} / ${n}　${rd.frames[k].text}`;
+      if (phase === "look") { phase = "put"; replayTimer = setTimeout(tick, 1300); }
+      else { phase = "look"; k++; replayTimer = setTimeout(tick, 900); }
+    };
+    replayTimer = setTimeout(tick, 1200);
   }
-  replayBtn.addEventListener("click", () => {
-    if (replayTimer) stopReplay();
-    else startReplay();
+  // 再生ボタン: 再生中なら止める。止まっているときは メニュー（数字だけ・候補も表示・動画に保存）
+  const replayKinds = [
+    { key: "num", label: "数字だけ再生する", desc: "確定候補を入れた順に、大きな数字だけを出していきます" },
+    { key: "cand", label: "候補も表示して再生する", desc: "候補が減って数字が決まる様子を、理由といっしょに見せます" },
+    { key: "video", label: "再生を動画に保存する", desc: "再生の様子を動画ファイルにします（LINEなどで送れます）" },
+  ];
+  replayKinds.forEach((k) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.setAttribute("role", "menuitem");
+    b.innerHTML = `<span class="hm-check">${k.key === "video" ? "🎬" : "▶"}</span><span class="hm-label"></span><span class="hm-desc"></span>`;
+    b.querySelector(".hm-label").textContent = k.label;
+    b.querySelector(".hm-desc").textContent = k.desc;
+    b.addEventListener("click", () => {
+      closeReplayMenu();
+      if (k.key === "video") openVideo();
+      else startReplay(k.key === "cand");
+    });
+    replayMenu.appendChild(b);
   });
-  document.getElementById("clear-replay").addEventListener("click", startReplay);
+  replayBtn.addEventListener("click", () => {
+    if (replayTimer) return stopReplay();
+    if (!replayMenu.hidden) return closeReplayMenu();
+    for (const id of ["hint-menu", "view-menu", "snap-menu"]) document.getElementById(id).hidden = true;
+    replayMenu.hidden = false;
+    replayBtn.setAttribute("aria-expanded", "true");
+    replayMenu.querySelector("button").focus({ preventScroll: true });
+    replayMenu.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  });
+  document.addEventListener("click", (e) => {
+    if (!replayMenu.hidden && !replayMenu.contains(e.target) && !replayBtn.contains(e.target)) closeReplayMenu();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !replayMenu.hidden) { closeReplayMenu(); replayBtn.focus(); }
+  });
+  document.getElementById("clear-replay").addEventListener("click", () => startReplay());
 
+  // ===== 再生を動画に保存 =====
+  // 盤を canvas に描きながら MediaRecorder で録る（実際の時間で録るので、動画の長さだけ時間がかかる）。
+  // mp4 が作れるブラウザ（Safari・新しい Chrome / Edge）は mp4、それ以外は webm
+  const rpv = document.getElementById("rpv"), rpvCv = document.getElementById("rpv-canvas"), rpvMsg = document.getElementById("rpv-msg");
+  const rpvCand = document.getElementById("rpv-cand"), rpvSpeed = document.getElementById("rpv-speed"), rpvLen = document.getElementById("rpv-len");
+  const rpvStart = document.getElementById("rpv-start"), rpvSave = document.getElementById("rpv-save"), rpvShare = document.getElementById("rpv-share");
+  const RPV_SPEED = { slow: [1.8, 1.1, 1.0], mid: [1.0, 0.6, 0.6], fast: [0.5, 0.3, 0.3] }; // [入れる前, 入れた後, 数字だけの1手] 秒
+  let rpvData = null, rpvRec = null, rpvDraw = null, rpvFile = null;
+  const rpvMime = () => {
+    if (!window.MediaRecorder || !rpvCv.captureStream) return "";
+    return ["video/mp4;codecs=avc1.42E01E", "video/mp4;codecs=avc1", "video/mp4", "video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"].find((m) => { try { return MediaRecorder.isTypeSupported(m); } catch (e) { return false; } }) || "";
+  };
+  // 動画の時間割: [{ t0, t1, k, phase }]（k = -1 は最初の問題、k = n は最後）
+  function rpvPlan() {
+    const n = rpvData.steps.length, sp = RPV_SPEED[rpvSpeed.value] || RPV_SPEED.mid, list = [];
+    let t = 0;
+    const add = (dur, k, phase) => { list.push({ t0: t, t1: t + dur, k, phase }); t += dur; };
+    add(1.8, -1, "start");
+    for (let k = 0; k < n; k++) {
+      if (rpvCand.checked) { add(sp[0], k, "look"); add(sp[1], k, "put"); }
+      else add(sp[2], k, "put");
+    }
+    add(3, n, "end");
+    return { list, total: t };
+  }
+  const rpvFmt = (s) => { s = Math.ceil(s); return (s >= 60 ? Math.floor(s / 60) + "分" : "") + (s % 60) + "秒"; };
+  function rpvUpdateLen() {
+    if (!rpvData) return;
+    rpvLen.textContent = `動画の長さ：約${rpvFmt(rpvPlan().total)}（作るのにも同じだけ時間がかかります）`;
+    rpvPaint(-1, "start");
+  }
+  // 1コマを canvas に描く（動画はいつも明るい色で描く）
+  function rpvPaint(k, phase) {
+    const x = rpvCv.getContext("2d"), W = rpvCv.width, H = rpvCv.height, P = 24, B = W - P * 2, cs = B / 9, top = 72;
+    const sans = '"Hiragino Sans", "Noto Sans JP", "Yu Gothic", "Meiryo", sans-serif';
+    const rd = rpvData, n = rd.steps.length, withCand = rpvCand.checked;
+    const f = k >= 0 && k < n ? rd.frames[k] : null;
+    const st = k < 0 ? rd.start : f || rd.end;
+    const v = f && phase === "put" ? f.v.map((y, i) => (i === f.i ? f.d : y)) : st.v;
+    x.fillStyle = "#fdfdfb"; x.fillRect(0, 0, W, H);
+    x.textAlign = "center"; x.textBaseline = "middle";
+    x.fillStyle = "#1d2427"; x.font = "700 30px " + sans;
+    x.fillText(`数独「${currentName || "問題"}」`, W / 2, 40, B);
+    for (let i = 0; i < 81; i++) {
+      const cx = P + (i % 9) * cs, cy = top + Math.floor(i / 9) * cs;
+      let bg = rd.given[i] ? "#eceee9" : "#fdfdfb";
+      if (f && phase === "look" && f.unit && f.unit.includes(i)) bg = "#fff6d6";
+      if (f && i === f.i) bg = "#ffd75e";
+      x.fillStyle = bg; x.fillRect(cx, cy, cs, cs);
+      if (v[i]) {
+        x.font = (rd.given[i] ? "700 " : "700 ") + Math.round(cs * 0.62) + "px " + sans;
+        x.fillStyle = rd.given[i] ? "#1d2427" : "#2f5fa8";
+        x.fillText(String(v[i]), cx + cs / 2, cy + cs / 2 + 2);
+      } else if (withCand) {
+        const sub = cs / 3;
+        for (let d = 1; d <= 9; d++) {
+          if (!(st.cand[i] & (1 << d))) continue;
+          const sx = cx + ((d - 1) % 3 + 0.5) * sub, sy = cy + (Math.floor((d - 1) / 3) + 0.5) * sub;
+          const gone = f && phase === "put" && d === f.d && f.gone.includes(i), one = f && phase === "look" && i === f.i && d === f.d;
+          if (one) { x.fillStyle = "#e3ebf7"; x.fillRect(sx - sub / 2 + 1, sy - sub / 2 + 1, sub - 2, sub - 2); }
+          x.font = (gone || one ? "700 " : "500 ") + Math.round(sub * 0.72) + "px " + sans;
+          x.fillStyle = gone ? "#c62828" : one ? "#2f5fa8" : "#6f7b80";
+          x.fillText(String(d), sx, sy + 1);
+          if (gone) { x.strokeStyle = "#c62828"; x.lineWidth = 2.5; x.beginPath(); x.moveTo(sx - sub * 0.32, sy + sub * 0.32); x.lineTo(sx + sub * 0.32, sy - sub * 0.32); x.stroke(); }
+        }
+      }
+    }
+    for (let q = 0; q <= 9; q++) {
+      if (q % 3) { x.strokeStyle = "#b9c1c4"; x.lineWidth = 1; } else { x.strokeStyle = "#1d2427"; x.lineWidth = 3.5; }
+      x.beginPath(); x.moveTo(P + q * cs, top); x.lineTo(P + q * cs, top + B); x.stroke();
+      x.beginPath(); x.moveTo(P, top + q * cs); x.lineTo(P + B, top + q * cs); x.stroke();
+    }
+    // 下の説明: 何手目か・理由（2行まで折り返す）
+    const y0 = top + B + 34;
+    x.fillStyle = "#1d2427"; x.font = "700 26px " + sans;
+    x.fillText(k < 0 ? "問題" : k >= n ? (rd.end.v.every((y) => y) ? "完成！" : "ここまで") : `${k + 1} / ${n} 手目`, W / 2, y0, B);
+    const text = k < 0 ? (withCand ? "問題の数字で消える候補を消した盤です" : "") : f ? (withCand ? f.text : `${Math.floor(f.i / 9) + 1}行${f.i % 9 + 1}列に「${f.d}」`) : "";
+    x.font = "500 22px " + sans; x.fillStyle = "#3b4548";
+    const lines = [];
+    let cur = "";
+    for (const ch of text) { if (x.measureText(cur + ch).width > B - 10) { lines.push(cur); cur = ch; } else cur += ch; }
+    if (cur) lines.push(cur);
+    lines.slice(0, 3).forEach((ln, j) => x.fillText(ln, W / 2, y0 + 38 + j * 30, B));
+    x.font = "500 16px " + sans; x.fillStyle = "#7a869a";
+    x.fillText("数独支援アプリ", W / 2, H - 18, B);
+  }
+  function rpvReset() {
+    rpvStart.hidden = false; rpvStart.disabled = false; rpvStart.textContent = "動画を作る";
+    rpvSave.hidden = true; rpvShare.hidden = true;
+    rpvCand.disabled = false; rpvSpeed.disabled = false;
+  }
+  function openVideo() {
+    const rd = replayPrep();
+    if (!rd) return;
+    rpvData = rd; rpvFile = null;
+    try { rpvCand.checked = localStorage.getItem(RP_CAND_KEY) !== "0"; } catch (e) {}
+    rpvReset();
+    const mime = rpvMime();
+    rpvMsg.classList.toggle("err", !mime);
+    rpvMsg.textContent = mime ? "" : "このブラウザでは動画を作れません。新しい Chrome・Edge・Safari で開いてください。";
+    rpvStart.disabled = !mime;
+    rpv.hidden = false;
+    rpvUpdateLen();
+    rpvStart.focus({ preventScroll: true });
+  }
+  function rpvAbort() {
+    clearInterval(rpvDraw); rpvDraw = null;
+    if (rpvRec) { const r = rpvRec; rpvRec = null; r.ondataavailable = null; r.onstop = null; try { r.stop(); } catch (e) {} try { r.stream.getTracks().forEach((t) => t.stop()); } catch (e) {} }
+  }
+  rpvCand.addEventListener("change", () => { try { localStorage.setItem(RP_CAND_KEY, rpvCand.checked ? "1" : "0"); } catch (e) {} rpvUpdateLen(); });
+  rpvSpeed.addEventListener("change", rpvUpdateLen);
+  rpvStart.addEventListener("click", () => {
+    if (rpvRec) { rpvAbort(); rpvReset(); rpvMsg.textContent = "動画づくりを止めました。"; rpvUpdateLen(); return; }
+    const mime = rpvMime();
+    if (!mime || !rpvData) return;
+    const plan = rpvPlan(), chunks = [];
+    let rec;
+    try {
+      const stream = rpvCv.captureStream(30);
+      rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 2500000 });
+    } catch (e) { rpvMsg.classList.add("err"); rpvMsg.textContent = "このブラウザでは動画を作れませんでした。"; return; }
+    rpvRec = rec;
+    rpvFile = null;
+    rpvSave.hidden = true; rpvShare.hidden = true;
+    rpvCand.disabled = true; rpvSpeed.disabled = true;
+    rpvStart.textContent = "やめる";
+    rpvMsg.classList.remove("err");
+    rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
+    rec.onstop = () => {
+      rpvRec = null;
+      try { rec.stream.getTracks().forEach((t) => t.stop()); } catch (e) {}
+      const type = mime.split(";")[0], ext = type === "video/mp4" ? "mp4" : "webm";
+      const blob = new Blob(chunks, { type });
+      rpvFile = new File([blob], `数独_${safeName(currentName || "問題")}_再生.${ext}`, { type });
+      rpvReset();
+      rpvStart.textContent = "もう一度作る";
+      rpvSave.hidden = false;
+      let canShare = false;
+      try { canShare = !!(navigator.share && navigator.canShare && navigator.canShare({ files: [rpvFile] })); } catch (e) {}
+      rpvShare.hidden = !canShare;
+      rpvMsg.textContent = `動画ができました（${rpvFmt(plan.total)}・${(blob.size / 1048576).toFixed(1)}MB）。` + (canShare ? "「送る・写真に保存」から LINE で送ったり、写真に保存したりできます。" : "");
+    };
+    rpvPaint(-1, "start");
+    const t0 = performance.now();
+    let last = -1;
+    rec.start(1000);
+    rpvDraw = setInterval(() => {
+      const t = (performance.now() - t0) / 1000;
+      if (t >= plan.total) { clearInterval(rpvDraw); rpvDraw = null; rpvPaint(rpvData.steps.length, "end"); setTimeout(() => { if (rec.state !== "inactive") rec.stop(); }, 150); return; }
+      const idx = plan.list.findIndex((p) => t < p.t1), p = plan.list[idx];
+      rpvPaint(p.k, p.phase);
+      if (idx !== last) { last = idx; rpvMsg.textContent = `動画を作っています… ${Math.min(Math.max(p.k + 1, 0), rpvData.steps.length)} / ${rpvData.steps.length}（終わるまでこの画面を開いたままにしてください）`; }
+    }, 1000 / 30);
+  });
+  rpvSave.addEventListener("click", () => {
+    if (!rpvFile) return;
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(rpvFile); a.download = rpvFile.name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  });
+  rpvShare.addEventListener("click", async () => {
+    if (!rpvFile) return;
+    try { await navigator.share({ files: [rpvFile] }); } catch (e) { if (!e || e.name !== "AbortError") rpvMsg.textContent = "送れませんでした。「保存する」でファイルにしてください。"; }
+  });
+  document.getElementById("rpv-close").addEventListener("click", () => { rpvAbort(); rpv.hidden = true; rpvData = null; rpvFile = null; replayBtn.focus({ preventScroll: true }); });
+  document.getElementById("clear-video").addEventListener("click", openVideo);
