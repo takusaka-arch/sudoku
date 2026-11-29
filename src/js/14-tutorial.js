@@ -143,6 +143,11 @@
     if (st.pick) {
       const box = document.createElement("div");
       box.className = "gen-levels tut-pick";
+      const vb = document.createElement("button");
+      vb.type = "button";
+      vb.innerHTML = `動画で見る<small>使い方を動画で説明しています。（音が出ます）。</small>`;
+      vb.addEventListener("click", () => { tutIdx = tutSteps.findIndex((x) => x.videos); renderTut(); });
+      box.appendChild(vb);
       for (const [part, name, desc] of [[1, "初級編", "メニューで操作する基本（7ステップ）"], [2, "中級編", "タップの回数で速く操作する・ヒント・保存など"], [3, "上級編", "仮定モード・81桁の盤面データ・LINEなどで送る"]]) {
         const b = document.createElement("button");
         b.type = "button";
@@ -150,11 +155,6 @@
         b.addEventListener("click", () => { tutIdx = tutSteps.findIndex((x) => x.part === part); renderTut(); });
         box.appendChild(b);
       }
-      const vb = document.createElement("button");
-      vb.type = "button";
-      vb.innerHTML = `動画で見る<small>第1編〜第3編の解説動画（音声つき）</small>`;
-      vb.addEventListener("click", () => { tutIdx = tutSteps.findIndex((x) => x.videos); renderTut(); });
-      box.appendChild(vb);
       tutDemo.appendChild(box);
     }
     // 解説動画（第1編〜第3編）: guide/ フォルダの mp4 をその場で再生する
