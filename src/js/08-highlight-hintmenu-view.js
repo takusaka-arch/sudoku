@@ -117,6 +117,42 @@
     hintForce = true;
     try { go(); } finally { hintForce = false; }
   });
+  // レベルごとのまとまり（ver.286）: 「▶ レベル○のヒント」を押すと、そのレベルのヒントだけ開く（開くのは1つだけ、もう一度で閉じる）
+  // 「ヒントを消す」は一番上、「答えと理由」は一番下で、どのまとまりにも入れない
+  const hintGroups = new Map();
+  function hintGroup(lv) {
+    if (hintGroups.has(lv)) return hintGroups.get(lv).body;
+    const g = document.createElement("div");
+    g.className = "hm-group";
+    const head = document.createElement("button");
+    head.type = "button";
+    head.className = "hm-lvhead";
+    head.setAttribute("aria-expanded", "false");
+    head.innerHTML = `<span class="hm-arrow" aria-hidden="true">▶</span><span class="hm-label"></span><span class="hm-lv"></span>`;
+    head.querySelector(".hm-label").textContent = `レベル${"０１２３４５６７８９"[lv]}のヒント`;
+    head.querySelector(".hm-lv").textContent = "★".repeat(lv);
+    const body = document.createElement("div");
+    body.className = "hm-group-body";
+    body.hidden = true;
+    head.addEventListener("click", () => openHintGroup(body.hidden ? lv : 0));
+    g.append(head, body);
+    hintMenu.appendChild(g);
+    hintGroups.set(lv, { head, body });
+    return body;
+  }
+  // lv のまとまりだけを開く（0 ならすべて閉じる）。開いていた「？」の説明も閉じる
+  function openHintGroup(lv) {
+    hintMenu.querySelectorAll(".hm-desc").forEach((x) => { x.hidden = true; });
+    hintMenu.querySelectorAll(".hm-q").forEach((x) => x.setAttribute("aria-expanded", "false"));
+    hintGroups.forEach((g, n) => {
+      const open = n === lv;
+      g.body.hidden = !open;
+      g.head.setAttribute("aria-expanded", String(open));
+      g.head.querySelector(".hm-arrow").textContent = open ? "▼" : "▶";
+    });
+    const g = hintGroups.get(lv);
+    if (g) g.head.scrollIntoView({ block: "nearest" });
+  }
   // 1行に「番号とタイトル」と「？」。「？」を押すと、その下に説明が開く（もう一度で閉じる。開くのは1つだけ）
   let hintNo = 0;
   hintKinds.forEach((k) => {
@@ -182,7 +218,7 @@
       // 注目するマスは、示すマスに要る解き方のレベルで判断する（runHint の中）
       if (!k.lv || k.label === "注目するマス" || hintGate(k.lv, () => k.run())) k.run();
     });
-    hintMenu.appendChild(item);
+    (k.lv ? hintGroup(k.lv) : hintMenu).appendChild(item);
   });
   function hintMistake() {
     if (board.dataset.mode !== "solve" || !solution || solution.n !== 1 || !solution.sol) return false;
@@ -223,6 +259,10 @@
       if (isRestrained) b.setAttribute("aria-description", "控える設定の対象です。選ぶと確認画面が出ます。");
       else b.removeAttribute("aria-description");
     });
+    // 開くたびに、まとまりはすべて閉じた状態から始める
+    openHintGroup(0);
+    // まとまりの中がすべて控える対象なら、見出しも薄くする
+    hintGroups.forEach((g) => g.head.classList.toggle("hm-restrained", !g.body.querySelector(".hm-go:not(.hm-restrained)")));
     hintMenu.hidden = false;
     hintMenu.scrollTop = 0;
     hintBtn.setAttribute("aria-expanded", "true");
