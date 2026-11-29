@@ -22,6 +22,7 @@
       ["🎬", "ふり返る・送る", ["解いた順に再生する・動画に保存する", "LINEなどで友だちに問題を送る"]],
     ] },
     { part: 0, title: "使い方ガイド", text: "使い方を、実際に試しながら説明します。どこから見ますか？", pick: true },
+    { part: 0, title: "動画で見る", text: "使い方を動画でも説明しています。見たい編を選んで再生してください（音が出ます）。", videos: true },
     { title: "1. 問題を登録する", text: `初級編（7ステップ）です。\n\n最初の画面の「問題を作る・登録する」から、次のどれかで問題を入れます。\n・自分で作る：数字を手で入力する（写真から読み取ることもできます）\n・自動で作る：レベルと問題の数字の数（17〜25個）を選ぶと新しい問題ができます。20個以下の問題は、アプリを開いている間に裏で作り置きします\n・問題ファイルを読み込む\n\n手で入力するときは、小さな数字を${TAP}すると問題の数字になります。全部入れたら「問題登録完了」→「回答スタート」です。`, part: 1,
       cells: [0], register: true, target: [0, "3"], ask: `下のマスの「3」を${TAP}して、問題の数字として入れてみてください。`,
       goal: (d) => d.cell(0).dataset.value === "3", ok: "できました！ 問題の数字が入りました。" },
@@ -101,6 +102,7 @@
     document.getElementById("tut-hide-wrap").hidden = !(st.last || st.fork);
     tutStatus.classList.remove("ok");
     tutStatus.textContent = st.ask || "";
+    tutDemo.querySelectorAll("video").forEach((v) => v.pause());
     tutDemo.innerHTML = "";
     tutBeforeTap = null;
     // 初級編の終わり: 中級編に進むか、使ってみるかを選ぶ
@@ -147,6 +149,29 @@
         b.innerHTML = `${name}<small>${desc}</small>`;
         b.addEventListener("click", () => { tutIdx = tutSteps.findIndex((x) => x.part === part); renderTut(); });
         box.appendChild(b);
+      }
+      const vb = document.createElement("button");
+      vb.type = "button";
+      vb.innerHTML = `動画で見る<small>第1編〜第3編の解説動画（音声つき）</small>`;
+      vb.addEventListener("click", () => { tutIdx = tutSteps.findIndex((x) => x.videos); renderTut(); });
+      box.appendChild(vb);
+      tutDemo.appendChild(box);
+    }
+    // 解説動画（第1編〜第3編）: guide/ フォルダの mp4 をその場で再生する
+    if (st.videos) {
+      const box = document.createElement("div");
+      box.className = "tut-videos";
+      for (const [src, name] of [["guide/guide-1.mp4", "第1編　問題作成編"], ["guide/guide-2.mp4", "第2編　問題挑戦編"], ["guide/guide-3.mp4", "第3編　便利な使い方"]]) {
+        const h = document.createElement("p");
+        h.className = "tut-video-h";
+        h.textContent = name;
+        const v = document.createElement("video");
+        v.className = "tut-video";
+        v.src = src;
+        v.controls = true;
+        v.preload = "none";
+        v.playsInline = true;
+        box.append(h, v);
       }
       tutDemo.appendChild(box);
     }
