@@ -547,9 +547,9 @@
     const show = (cand, text) => {
       const key = cand.closest(".cell").dataset.row + "-" + cand.closest(".cell").dataset.col;
       if (seen.has(key)) return false;
-      if (!hintGate(TECH_LV["注目するマス"], () => runHint(full))) return true;
+      if (!hintGate(TECH_LV["シングル"], () => runHint(full))) return true;
       seen.add(key);
-      countHint(true, (full ? 2 : 1) * hintPoints(TECH_LV["注目するマス"]), full ? "" : key);
+      countHint(true, (full ? 2 : 1) * hintPoints(TECH_LV["シングル"]), full ? "" : key);
       if (full) cand.classList.add("hint");
       else cand.closest(".cell").classList.add("hint-cell");
       renderPad();

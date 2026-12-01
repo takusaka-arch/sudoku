@@ -442,7 +442,7 @@
         return false;
       }
       // 解き方の名前 → 候補を消す計算（消せたら true）。名前は 01a-levels.js の TECHNIQUES と同じにする
-      // （「注目するマス」= singles() と「背理法」= contra() は別に扱う）
+      // （「シングル」= singles() と「背理法」= contra() は別に扱う）
       const SOLVERS = {
         "ポインティング": pointing, "クレーミング": claiming, "2つの数字のペア": pairs,
         "3つの数字の組": triples, "Xウイング": xWing, "スカイスクレイパー": skyscraper,

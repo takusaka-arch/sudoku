@@ -1,15 +1,69 @@
-  // ===== 09-hints-basic.js：ヒント：2つの数字のペア・ポインティング・クレーミング =====
+  // ===== 09-hints-basic.js：ヒント：シングル・2つの数字のペア・ポインティング・クレーミング =====
   // （src/js/ の全ファイルで1つの (function () { … })(); になる。まとめ方は tools/build.py）
   // 行・列・ブロックの中で、2つの数字が同じ2マスにしか入らない組（隠れペア）と、ネイキッドペアを、組ごとの色で示す
   // 青い候補かどうかは関係なく、入れられる数字（消した候補・確定済みの数字を除く）で調べる
   const PAIR_COLORS = ["#2f7de1", "#e07b00", "#2e9d4f", "#d6408f", "#0f9a92", "#8a5cd1", "#b8860b", "#c0392b"];
   // （3つ・4つの組は 10-hints-advanced.js の showSubsets）
   // 見つかった組が多すぎるときは、はじめの MAX_GROUPS 組だけを残す。返すのは、減らしたときにメッセージの最後に付ける一文
-  function capGroups(found) {
+  function capGroups(found, unit = "組") {
     const all = found.length;
     if (all <= MAX_GROUPS) return "";
     found.splice(MAX_GROUPS);
-    return `（全部で${all}組ありますが、見やすいように${MAX_GROUPS}組だけ色を付けました。）`;
+    return `（全部で${all}${unit}ありますが、見やすいように${MAX_GROUPS}${unit}だけ色を付けました。）`;
+  }
+  // シングル（レベル1, ver.290）: 今すぐ決まるマスを、入る数字ごとに色分けして示す（MAX_GROUPS マスまで）
+  // ・入れられる数字が1つだけのマス
+  // ・行・列・ブロックの中で、ある数字を入れられるのが1マスだけの所
+  function showSingles() {
+    if (board.dataset.mode !== "solve") return;
+    markConflicts();
+    const cells = [...board.querySelectorAll(".cell")];
+    const val = cellVal, can = (o, n) => canPut(cells, o, n);
+    const digits = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
+    const name = (o) => `${+o.dataset.row + 1}行${+o.dataset.col + 1}列`;
+    // found: [{ o: マス, d: 入る数字, why: 理由 }]。同じマス・同じ数字は1つにまとめる（理由は最初に見つけたもの）
+    const found = [], seen = new Set();
+    const add = (o, d, why) => {
+      const key = cells.indexOf(o) + d;
+      if (seen.has(key)) return;
+      seen.add(key);
+      found.push({ o, d, why });
+    };
+    // 上から順に（行順で）、入れられる数字が1つだけのマス
+    for (let r = 0; r < 9; r++) for (let c = 0; c < 9; c++) {
+      const o = cells.find((x) => +x.dataset.row === r && +x.dataset.col === c);
+      if (val(o)) continue;
+      const ok = digits.filter((d) => can(o, d));
+      if (ok.length === 1) add(o, ok[0], "入れられる数字が1つだけ");
+    }
+    const units = [];
+    for (let i = 0; i < 9; i++) units.push({ name: `${i + 1}行目`, has: (o) => +o.dataset.row === i });
+    for (let i = 0; i < 9; i++) units.push({ name: `${i + 1}列目`, has: (o) => +o.dataset.col === i });
+    for (let i = 0; i < 9; i++) units.push({ name: "ブロック", has: (o) => Math.floor(o.dataset.row / 3) * 3 + Math.floor(o.dataset.col / 3) === i });
+    for (const u of units) {
+      const inUnit = cells.filter(u.has);
+      for (const d of digits) {
+        if (inUnit.some((o) => val(o) === d)) continue;
+        const spots = inUnit.filter((o) => can(o, d));
+        if (spots.length === 1) add(spots[0], d, `${u.name === "ブロック" ? "このブロック" : u.name}で入れられるのはここだけ`);
+      }
+    }
+    workMsg.classList.remove("err");
+    if (!found.length) {
+      workMsg.textContent = "ヒント：今はシングルで決まるマスはありません。ほかの解き方で候補を消してみてください。";
+      return;
+    }
+    countHint();
+    const all = found.length;
+    const more = capGroups(found, "マス");
+    found.forEach((x, i) => {
+      const c = x.o.querySelector(`.cand[data-n="${x.d}"]`);
+      c.classList.add("pgrp");
+      c.style.setProperty("--pg", PAIR_COLORS[i % PAIR_COLORS.length]);
+    });
+    renderPad();
+    const list = found.map((x) => `${name(x.o)}の「${x.d}」（${x.why}）`).join("、");
+    workMsg.textContent = `ヒント：シングル（${all}マス）：色の付いた数字は、そのマスに入る数字です。${list}。` + more;
   }
   function showPairs() {
     const k = 2;
