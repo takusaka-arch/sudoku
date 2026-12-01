@@ -19,6 +19,6 @@
   document.getElementById("back").addEventListener("click", showStart);
   // 問題登録のキャンセル：登録せずに最初の画面へ戻る
   regCancel.addEventListener("click", () => showStart("home"));
-  // 「問題一覧へ」はパソコンもスマホも「問題の管理」のまとまり（リセットの右）に置く
+  // 「問題一覧へ」はパソコンもスマホも「その他の操作」のまとまり（リセットの右）に置く
   document.querySelector(".grp-prob .grp-btns").appendChild(document.getElementById("back"));
   document.querySelector(".grp-prob .grp-btns").appendChild(regCancel);

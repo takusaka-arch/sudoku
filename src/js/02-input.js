@@ -103,7 +103,6 @@
   const AUTOERASE_KEY = "sudoku-autoerase";
   // 保存した状態に戻しても、タイマーは戻さず今のまま続ける（設定はなし）。ヒントを控えるレベル
   const HINTLIMIT_KEY = "sudoku-hintlimit";
-  const snapTimerBack = () => false;
   try { localStorage.removeItem("sudoku-snaptimer"); } catch (e) {}
   const hintLimit = () => { try { return Math.max(0, Math.min(7, +localStorage.getItem(HINTLIMIT_KEY) || 0)); } catch (e) { return 0; } };
   const autoErase = () => { try { return localStorage.getItem(AUTOERASE_KEY) === "1"; } catch (e) { return false; } };

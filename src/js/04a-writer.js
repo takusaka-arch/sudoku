@@ -78,10 +78,6 @@
     const ex = scores.map((s) => { const e = Math.exp(s - mx); sum += e; return e; });
     return ex.map((e) => e / sum);
   }
-  // 書き手プロファイルの原型で補正する
-  function writerAdjust(embed, probs) {
-    return protosAdjust(embed, probs, writerPrototypes(writerActiveProfile()));
-  }
   // 盤の中の「自信を持って読めたマス」から、その盤のフォントの原型を作る。
   // 印刷の問題は盤内でフォントが1つだけなので、怪しいマスの読み直しに使える
   function boardFontPrototypes(items) {

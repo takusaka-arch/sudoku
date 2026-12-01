@@ -1,6 +1,5 @@
   // ===== 10-hints-advanced.js：上級のヒント（Xウイング・ソードフィッシュ・スカイスクレイパー・XY/XYZウイング・カラーリング・チェーン・唯一解の原則・背理法など） =====
   // （src/js/ の全ファイルで1つの (function () { … })(); になる。まとめ方は tools/build.py）
-  // ===== 上級のヒント（3つ・4つの組、ソードフィッシュ、スカイスクレイパー、XY/XYZウイング、リモートペア、XYチェーン、背理法） =====
   // マスは i = 行*9+列 で表す。盤の DOM の並びは行順ではないので、必ず data-row / data-col から作る
   const DIGS = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
   const BOX_NAMES = ["左上", "上", "右上", "左", "真ん中", "右", "左下", "下", "右下"];
@@ -416,7 +415,7 @@
       { order });
   }
 
-  // 背理法：候補が2つのマスで仮定し、共通エンジンのすべての論理解法で矛盾を探す。
+  // 背理法：候補が2つのマスで仮定し、共通エンジンのすべての解き方で矛盾を探す（2段の仮定は深い背理法）。
   function showContradiction() {
     const st = hintState();
     if (!st) return;
@@ -582,7 +581,8 @@
       if (seen.has(key)) return false;
       if (!hintGate(TECH_LV["2つの数字のペア"], () => runHint(full))) return true;
       seen.add(key);
-      countHint(true, undefined, key);
+      // ポイントは、そのマスに要る解き方（ペア＝★2）のレベルで数える
+      countHint(true, hintPoints(TECH_LV["2つの数字のペア"]), key);
       for (const o of two) {
         if (full) for (const d of [a, b]) o.querySelector(`.cand[data-n="${d}"]`).classList.add("pair");
         else o.classList.add("pair-cell");

@@ -351,7 +351,6 @@ button#done:focus-visible, button#edit:focus-visible, button#reset:focus-visible
 .gen-help dt { font-weight: 700; margin-top: 6px; }
 .gen-help dt:first-child { margin-top: 0; }
 .gen-help dd { margin: 0; font-size: 0.85rem; line-height: 1.6; color: var(--muted); }
-#gen-step2 #gen-backstep { justify-self: start; }
 .gen-inner #gen-msg { white-space: pre-line; }
 .gen-inner .msg:empty { display: none; }
 .gen-inner .gen-count { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-weight: 700; }
@@ -692,7 +691,7 @@ p.msg:empty { display: none; }
 .timer[hidden] { display: none; }
 .timer-row { display: flex; flex-wrap: wrap; align-items: center; column-gap: 18px; row-gap: 4px; }
 .timer-row:not(:has(> :not([hidden]))) { display: none; }
-/* 回答中のボタンのまとまり。パソコン：用途別の3つの枠（よく使う操作／状態の管理／問題の管理）。スマホ：枠なしで同じ順の3行 */
+/* 回答中のボタンのまとまり。パソコン：用途別の3つの枠（よく使う操作／状態の管理／その他の操作）。スマホ：枠なしで同じ順の3行 */
 .grp:not(:has(button:not([hidden]))) { display: none; }
 .bar-break { display: none !important; }
 @media (max-width: 760px) { .bar:has(#pause:not([hidden])) .bar-break { display: block !important; } }

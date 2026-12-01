@@ -95,6 +95,11 @@
   const snapMenu = document.getElementById("snap-menu");
   const saveBox = document.getElementById("save-box");
   const snapName = document.getElementById("snap-name");
+  // 問題の数字を行順（i = 行*9+列）の81桁にする。保存ファイル・Googleドライブの givens と同じ並び
+  const givensRowOrder = () => [...Array(81).keys()].map((i) => { const c = cellAt(Math.floor(i / 9), i % 9); return (c.classList.contains("given") && c.dataset.value) || "0"; }).join("");
+  // snapshot()（盤の DOM の並び＝ブロック順）を行順に並べ直す
+  const snapRowOrder = (snap) => { const out = []; board.querySelectorAll(".cell").forEach((c, k) => { out[+c.dataset.row * 9 + +c.dataset.col] = snap[k]; }); return out; };
+  // 保存した状態の一覧のキー。盤の DOM の並び（ブロック順）のままだが、これまでに保存した状態をそのまま使えるように変えない
   const curGivens = () => [...board.querySelectorAll(".cell")].map((c) => (c.classList.contains("given") && c.dataset.value) || "0").join("");
   function loadSnaps() {
     try { return JSON.parse(localStorage.getItem(SNAP_KEY)) || {}; } catch { return {}; }
@@ -173,12 +178,6 @@
         undoStack.push(snapshot());
         undoBtn.disabled = false;
         restore(x.snap);
-        // 設定が「保存した時点の時間に戻す」のときだけ、タイマーを保存した時点に戻す（動いていれば動いたまま）
-        if (snapTimerBack() && x.elapsed != null) {
-          elapsed = Math.max(0, Number(x.elapsed) || 0);
-          if (startedAt) startedAt = Date.now();
-          drawTimer();
-        }
         workMsg.classList.remove("err");
         workMsg.textContent = `「${x.name}」の時点に戻しました。（「1手戻す」で戻す前に戻れます）`;
       });
@@ -241,9 +240,11 @@
       const o = progressObj();
       // 仮定中は、仮定前の盤を保存する
       if (assume) {
-        o.picks = assume.snap.map((s) => s.pick); o.sure = assume.snap.map((s) => s.sure || "0").join(""); o.off = assume.snap.map((s) => s.off);
+        // assume.snap は盤の DOM の並び（ブロック順）なので、保存の形（行順 i = 行*9+列）に並べ直す
+        const snap = snapRowOrder(assume.snap);
+        o.picks = snap.map((s) => s.pick); o.sure = snap.map((s) => s.sure || "0").join(""); o.off = snap.map((s) => s.off);
         // 解いた順番も、仮定のあとに確定したマスを除く（再生に仮定中の手が混ざらないように）
-        o.order = o.order.map((q, i) => (assume.snap[i].sure ? q : 0));
+        o.order = o.order.map((q, i) => (snap[i].sure ? q : 0));
       }
       localStorage.setItem(CUR_KEY, JSON.stringify(o));
     } catch (e) {}
@@ -290,9 +291,8 @@
       return;
     }
     say("");
-    // 設定が「今のタイマーのまま続ける」で、今解いている問題と同じなら、タイマーとヒントの数はそのまま続ける
-    const keepNow = !solved && !snapTimerBack() && (board.dataset.mode === "solve" || board.dataset.mode === "paused")
-      && [...board.querySelectorAll(".cell")].map((c) => (c.classList.contains("given") && c.dataset.value) || "0").join("") === obj.givens;
+    // 今解いている問題と同じなら、タイマーとヒントの数はそのまま続ける（obj.givens は行順なので、盤も行順で比べる）
+    const keepNow = !solved && (board.dataset.mode === "solve" || board.dataset.mode === "paused") && givensRowOrder() === obj.givens;
     const nowMs = elapsed + (startedAt ? Date.now() - startedAt : 0), nowHints = hintsUsed, nowPts = hintPts;
     openProblem({ name: String(obj.name || "").trim().slice(0, 40) || fileName.replace(/\.json$/i, ""), givens: obj.givens });
     obj.picks.forEach((p, i) => {

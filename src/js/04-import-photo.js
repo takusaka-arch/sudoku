@@ -27,7 +27,7 @@
   }
   document.getElementById("digits-go").addEventListener("click", loadDigits);
   digitsIn.addEventListener("keydown", (e) => { if (e.key === "Enter") loadDigits(); });
-  // 写真から問題を読み取る（Claude が写真を読む。使えない環境ではボタンを出さない）
+  // 写真から問題を読み取る（端末の中の数字用AIモデルで読む。Claude 上のアプリでは Claude が読む）
   const photoBox = document.getElementById("photo-box");
   const photoInput = document.getElementById("photo-input");
   const photoFile = document.getElementById("photo-file");

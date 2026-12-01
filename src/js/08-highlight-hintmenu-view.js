@@ -52,7 +52,7 @@
     { label: "注目するマス", notTech: true, run: () => runHint(false) },
     { label: "ポインティング", run: () => showBoxLine("pointing") },
     { label: "クレーミング", run: () => showBoxLine("claiming") },
-    { label: "2つの数字のペア", run: () => showPairs(2) },
+    { label: "2つの数字のペア", run: () => showPairs() },
     { label: "3つの数字の組", run: () => showSubsets(3) },
     { label: "Xウイング", run: () => showXWing() },
     { label: "スカイスクレイパー", run: () => showSkyscraper() },
@@ -290,7 +290,7 @@
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && !hintMenu.hidden) { closeHintMenu(); hintBtn.focus(); }
   });
-  // 表示方法変更: 未確定のマスを空白にするか、候補を表示するかの2択（選んだ表示は次回も使う）
+  // 表示方法変更: 未確定のマスを空白／候補を表示／正解を表示／正解への道筋（空白か候補かは次回も使う）
   const VIEW_KEY = "sudoku-view";
   const viewMenu = document.getElementById("view-menu");
   const viewKinds = [
