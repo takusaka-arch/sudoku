@@ -198,7 +198,7 @@ p.note u { color: var(--ink); text-underline-offset: 3px; text-decoration-thickn
 /* 消した候補は見えなくする（同じ場所をもう一度3回押すと戻る） */
 .cand.off, .cand.off.shadow { color: transparent; text-decoration: none; }
 /* 書き込み方式：候補（青）にした数字だけを表示する（PCはマスにマウスを乗せると、選べる数字を薄く表示） */
-.board[data-mode="solve"][data-style-write] .cell:not(.fixed):not(.tent) .cand:not(.pick):not(.hint):not(.pair) { color: transparent; }
+.board[data-mode="solve"][data-style-write] .cell:not(.fixed):not(.tent) .cand:not(.pick):not(.hint):not(.pair):not(.pgrp) { color: transparent; }
 .board[data-mode="solve"][data-style-write] .cell:not(.fixed):not(.tent) { background: var(--paper); }
 @media (hover: hover) and (pointer: fine) {
   .board[data-mode="solve"][data-style-write] .cell:not(.fixed):not(.tent):hover .cand:not(.pick):not(.off):not(.hint):not(.pair) { color: var(--line-sub); }

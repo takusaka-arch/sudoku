@@ -47,9 +47,11 @@
   // ヒントボタンでヒントの種類を選ぶメニューを開く（種類はこの一覧に足せば増やせる）
   const hintKinds = [
     // ★の数（レベル）と「？」の説明は 01a-levels.js の TECHNIQUES で決まり、メニューはレベルの順に並ぶ（label を TECHNIQUES の name と同じにする）
-    // 解き方でない「ヒントを消す」「答えと理由」だけは、説明をここに書く
+    // 解き方でない「ヒントを消す」「注目するマス」「答えと理由」だけは、説明をここに書く（どのレベルのまとまりにも入れない）
+    // 「注目するマス」はすぐ選べるよう「ヒントを消す」のすぐ下に出す（ver.290, タクさん指定）
     { label: "ヒントを消す", desc: "表示しているヒントの色と説明を消します", run: () => {} },
-    { label: "注目するマス", notTech: true, run: () => runHint(false) },
+    { label: "注目するマス", desc: "次に考えるとよいマスに色を付けます。盤を変えずにもう一度選ぶと「次に注目するマス」になり、別のマスを示します", run: () => runHint(false) },
+    { label: "シングル", run: () => showSingles() },
     { label: "ポインティング", run: () => showBoxLine("pointing") },
     { label: "クレーミング", run: () => showBoxLine("claiming") },
     { label: "2つの数字のペア", run: () => showPairs() },
@@ -69,7 +71,7 @@
     { label: "深い背理法", run: () => showDeepContradiction() },
     { label: "答えと理由", desc: "入る数字と、その理由を教えます。すぐ決まるマスがなければ、上級の解き方で候補を消してから答えを示します（背理法・深い背理法が必要なら答えだけ示します）", run: () => runHint(true) },
   ];
-  // レベルを付け、レベルの順に並べ直す（「ヒントを消す」は一番上、「答えと理由」は一番下のまま）
+  // レベルを付け、レベルの順に並べ直す（「ヒントを消す」「注目するマス」は一番上、「答えと理由」は一番下のまま）
   hintKinds.forEach((k) => {
     const t = TECHNIQUES.find((x) => x.name === k.label);
     if (t) { k.lv = t.lv; k.desc = t.desc || ""; }
@@ -118,7 +120,7 @@
     try { go(); } finally { hintForce = false; }
   });
   // レベルごとのまとまり（ver.286）: 「▶ レベル○のヒント」を押すと、そのレベルのヒントだけ開く（開くのは1つだけ、もう一度で閉じる）
-  // 「ヒントを消す」は一番上、「答えと理由」は一番下で、どのまとまりにも入れない
+  // 「ヒントを消す」「注目するマス」は一番上、「答えと理由」は一番下で、どのまとまりにも入れない
   const hintGroups = new Map();
   function hintGroup(lv) {
     if (hintGroups.has(lv)) return hintGroups.get(lv).body;
@@ -190,7 +192,7 @@
     desc.className = "hm-desc";
     // 「？」の説明。解き方には道筋と同じ「解き方」の見出しを付ける。
     // 解き方でない項目（ヒントを消す・注目するマス・答えと理由）は見出しなしの1文。説明の文は 01a-levels.js（TECHNIQUES）
-    const isTech = !!k.lv && !k.notTech;
+    const isTech = !!k.lv;
     if (isTech) {
       const h = document.createElement("p");
       h.className = "hm-desc-label";
@@ -215,8 +217,8 @@
       hintKindNow = k.label;
       // 消しまちがえた候補や、正解と違う確定候補があると、ヒントがまちがった前提で計算されるので先に知らせる
       if (k.label !== "ヒントを消す" && hintMistake()) return;
-      // 注目するマスは、示すマスに要る解き方のレベルで判断する（runHint の中）
-      if (!k.lv || k.label === "注目するマス" || hintGate(k.lv, () => k.run())) k.run();
+      // 注目するマス・答えと理由は、示すマスに要る解き方のレベルで判断する（runHint の中）
+      if (!k.lv || hintGate(k.lv, () => k.run())) k.run();
     });
     (k.lv ? hintGroup(k.lv) : hintMenu).appendChild(item);
   });
@@ -254,7 +256,7 @@
     hintMenu.querySelectorAll(".hm-go").forEach((b) => {
       const kind = hintKinds.find((k) => k.label === b.dataset.kind);
       // 「注目するマス」「答えと理由」は、選んだときに示す手のレベルで判断するので薄くしない（確認画面は従来どおり出る）
-      const isRestrained = !!(restricted && kind && kind.lv && !kind.notTech && kind.lv <= restricted);
+      const isRestrained = !!(restricted && kind && kind.lv && kind.lv <= restricted);
       b.classList.toggle("hm-restrained", isRestrained);
       if (isRestrained) b.setAttribute("aria-description", "控える設定の対象です。選ぶと確認画面が出ます。");
       else b.removeAttribute("aria-description");
