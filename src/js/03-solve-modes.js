@@ -104,7 +104,7 @@
     })();
     return { n, sol: first };
   }
-  // 検証: 確定候補を正解と比べ、違うマスを赤い背景で示す（盤を変えると消える）
+  // 答え合わせ: 確定候補を正解と比べ、違うマスを赤い背景で示す（盤を変えると消える）
   document.getElementById("check").addEventListener("click", () => {
     if (board.dataset.mode !== "solve") return;
     board.querySelectorAll(".cell.check-wrong").forEach((c) => c.classList.remove("check-wrong"));
@@ -124,7 +124,7 @@
   function showReady(count) {
     sameNum = ""; applySame();
     setPauseLock(false);
-    // 問題を登録した（開いた）時点で、裏で正解を計算して持っておく（検証ボタンで使う）
+    // 問題を登録した（開いた）時点で、裏で正解を計算して持っておく（答え合わせで使う）
     board.removeAttribute("data-view-answer");
     document.getElementById("ans-confirm").hidden = true;
     document.getElementById("auto-confirm").hidden = true;
@@ -198,7 +198,7 @@
   }
   go.addEventListener("click", showSolve);
   // 一時停止中の表示。「再開」の説明は一時停止中の表示のすぐ下に小さく出す
-  // 一時停止中は、盤を見たり動かしたりするボタン（戻る・ヒント・検証・表示方法変更・再生）を押せなくする。
+  // 一時停止中は、盤を見たり動かしたりするボタン（1手戻す・ヒント・答え合わせ・表示方法変更・再生）を押せなくする。
   // 保存・リセット・問題一覧へは一時停止中でも使える
   // 仮定モード（1段階だけ）: { snap: 仮定前の盤, undoLen: 仮定前の「戻る」の数, base: 仮定した直後の「戻る」の数, i, r, c, n }
   let assume = null;

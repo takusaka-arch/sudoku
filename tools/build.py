@@ -19,7 +19,7 @@ JS の難読化（読みにくくする）:
 
 まとめる順番:
     src/head.html → src/style.css → src/body.html → src/js/*.js（ファイル名の番号順）→ src/tail.html
-    JS は全体で1つの (function () { … })(); なので、01 の先頭と 14 の末尾がその始まりと終わり。
+    JS は全体で1つの (function () { … })(); なので、01 の先頭と 17 の末尾がその始まりと終わり。
     ファイルを足すときは、番号でまとめる位置を決める（例：08 と 09 のあいだなら 08a-xxx.js）。
 """
 import glob
