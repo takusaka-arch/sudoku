@@ -1,8 +1,9 @@
 {
   "name": "sudoku-build-tools",
   "private": true,
-  "description": "tools/build.py が公開用の JS を terser で読みにくくするための道具",
+  "description": "tools/build.py の難読化（terser）とテスト（Playwright）に使う道具",
   "devDependencies": {
+    "playwright": "1.63.0",
     "terser": "5.39.0"
   }
 }

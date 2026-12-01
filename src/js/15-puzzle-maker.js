@@ -301,12 +301,13 @@
             color[s0] = 0;
             for (let q = 0; q < comp.length; q++) for (const n of link[comp[q]]) if (color[n] < 0) { color[n] = 1 - color[comp[q]]; comp.push(n); }
             if (comp.length < 3) continue;
+            const inComp = new Set(comp);
             for (const k of [0, 1]) {
               const side = comp.filter((i) => color[i] === k);
               basis = comp; if (side.some((a) => side.some((b) => sees(a, b)))) { for (const i of side) ch = elim(i, 1 << d) || ch; return true; }
             }
             for (let i = 0; i < 81; i++) {
-              if (v[i] || color[i] >= 0 || !(cand[i] & (1 << d))) continue;
+              if (v[i] || inComp.has(i) || !(cand[i] & (1 << d))) continue;
               basis = comp; if (comp.some((a) => color[a] === 0 && sees(a, i)) && comp.some((b) => color[b] === 1 && sees(b, i))) ch = elim(i, 1 << d) || ch;
             }
             if (ch) return true;
@@ -639,12 +640,12 @@
           if (broken()) break;
         }
         if (moved) continue;
-        // シングルで進めなくなった: 使えるいちばんやさしい解き方を、使えなくなるまで（7回まで。組ごとに色を変える）続けて1ページ
+        // シングルで進めなくなった: 使えるいちばんやさしい解き方を、使えなくなるまで（rules.maxGroups 回まで。組ごとに色を変える）続けて1ページ
         const before = snap();
         let r = grade(null, { v, cand, once: true });
         if (!r.none) {
           const name = r.tech, lv = r.lv, groups = [];
-          while (!r.none && groups.length < 7) {
+          while (!r.none && groups.length < (rules.maxGroups || 7)) {
             groups.push({ gone: r.log.map((e) => ({ i: e.i, m: e.m })), basis: [...new Set(r.log.flatMap((e) => e.basis || []))] });
             v = r.v; cand = r.cand;
             r = grade(null, { v, cand, once: true, only: name });

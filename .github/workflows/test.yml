@@ -1,0 +1,33 @@
+# プルリクエストと main への push のたびに、作り直しの確認とテストを自動で動かす
+name: test
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 道具を入れる（terser・Playwright）
+        run: |
+          npm ci --prefix tools
+          npx --prefix tools playwright install --with-deps chromium
+      # src/ から作り直して、リポジトリの index.html・sw.js と同じかを確かめる（index.html の手直しや、ビルドし忘れを見つける）
+      - name: index.html が src/ と合っているか
+        run: |
+          python3 tools/build.py
+          git diff --exit-code -- index.html sw.js || { echo "::error::index.html か sw.js が src/ と合っていません。python3 tools/build.py を実行してからコミットしてください。"; exit 1; }
+      - name: 背理法と目標時間のテスト
+        run: node tools/test-contradiction.cjs
+      - name: ヒントメニューとエンジンの比べ合わせ
+        run: node tools/test-hints.cjs

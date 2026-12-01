@@ -82,5 +82,8 @@
   // 初級〜難問で選べる問題の数字の数。def = はじめの値、lowMax 個以下は作るのに時間がかかるので裏で作り置きする
   const GEN_COUNT = { min: 17, max: 25, def: 22, lowMax: 20 };
 
+  // ヒントと正解への道筋で、同じ解き方を色分けして一度に見せる組の数の上限（多すぎると盤が読めなくなる）
+  const MAX_GROUPS = 7;
+
   // 問題を作る計算（sudokuGen）に渡す決まり
-  const GEN_RULES = { techniques: TECHNIQUES, difficulties: DIFFICULTIES, genCount: GEN_COUNT };
+  const GEN_RULES = { techniques: TECHNIQUES, difficulties: DIFFICULTIES, genCount: GEN_COUNT, maxGroups: MAX_GROUPS };
