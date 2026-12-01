@@ -343,6 +343,8 @@
       say("このファイルは問題のファイルではありません。「書き出し」で作ったファイルを選んでください", true);
       return;
     }
+    const bad = uniqueProblemMsg(givens);
+    if (bad) { say(bad + "この問題は登録できません。", true); return; }
     const base = String(obj.name || "").trim().slice(0, 40) || fileName.replace(/\.json$/i, "");
     const list = loadAll();
     // 同じ問題があればそれを開く。名前だけ同じなら番号を付けて追加

@@ -81,6 +81,21 @@
     const n = engine().count([...g].map(Number), 2, out);
     return { n, sol: n ? out.sol : null };
   }
+  // 問題を登録するときの確認：答えがちょうど1つなら ""、そうでなければ登録できない理由
+  function uniqueProblemMsg(g) {
+    const n = engine().count([...g].map(Number), 2);
+    if (n === 1) return "";
+    return "唯一解が存在しません。" + (n > 1 ? "この問題は答えが2つ以上あります。"
+      : "この問題には答えがありません" + (hasDup(g) ? "（同じ行・列・ブロックに同じ数字があります）。" : "。"));
+  }
+  function hasDup(g) {
+    for (let i = 0; i < 81; i++) for (let j = i + 1; j < 81; j++) {
+      if (g[i] === "0" || g[i] !== g[j]) continue;
+      if (Math.floor(i / 9) === Math.floor(j / 9) || i % 9 === j % 9
+        || (Math.floor(i / 27) === Math.floor(j / 27) && Math.floor(i % 9 / 3) === Math.floor(j % 9 / 3))) return true;
+    }
+    return false;
+  }
   // 答え合わせ: 確定候補を正解と比べ、違うマスを赤い背景で示す（盤を変えると消える）
   document.getElementById("check").addEventListener("click", () => {
     if (board.dataset.mode !== "solve") return;
