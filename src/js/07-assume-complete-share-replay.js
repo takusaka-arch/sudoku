@@ -13,7 +13,7 @@
     assume.base = undoStack.length;
     for (const id of ["hint-menu", "view-menu", "snap-menu"]) document.getElementById(id).hidden = true;
     document.getElementById("assume-msg").textContent = `${assume.r + 1}行${assume.c + 1}列を「${assume.n}」と仮定しています`;
-    assumeWarn("ここから入れた数字や候補の変化は紫で表示します。矛盾が出たら「仮定前に戻り、この数字を除外」を押してください。");
+    assumeWarn("ここから入れた数字や候補の変化は紫で表示します。矛盾が出たら「仮定前に戻り、この数字を消す」を押してください。");
     assumeBox.hidden = false;
     assumeLock(true);
     markAssume();
@@ -37,9 +37,7 @@
     const dup = cells.some((c) => c.classList.contains("conflict") || c.classList.contains("tent-bad"));
     const none = cells.find((c) => !c.dataset.value && !c.classList.contains("tent") && c.querySelectorAll(".cand.off").length === 9);
     // 行・列・ブロックの中に、ある数字を入れられる場所が1つもない
-    const val = (o) => o.dataset.value || (o.classList.contains("tent") ? o.querySelector(".big").textContent : "");
-    const sees = (a, b) => a.dataset.row === b.dataset.row || a.dataset.col === b.dataset.col
-      || (Math.floor(a.dataset.row / 3) === Math.floor(b.dataset.row / 3) && Math.floor(a.dataset.col / 3) === Math.floor(b.dataset.col / 3));
+    const val = cellVal, sees = sameUnit;
     let gap = "";
     if (!dup && !none) {
       const units = [];
@@ -58,11 +56,11 @@
     }
     if (dup || none || gap) {
       const why = dup ? "同じ行・列・ブロックに同じ数字があります" : none ? `${+none.dataset.row + 1}行${+none.dataset.col + 1}列に入る数字がありません` : gap;
-      assumeWarn(`矛盾が見つかりました：${why}。仮定がまちがっているか、仮定のあとの入力にまちがいがあります。仮定のあとの入力に誤りがなければ、「仮定前に戻り、この数字を除外」を押してください。`, true);
+      assumeWarn(`矛盾が見つかりました：${why}。仮定がまちがっているか、仮定のあとの入力にまちがいがあります。仮定のあとの入力に誤りがなければ、「仮定前に戻り、この数字を消す」を押してください。`, true);
     } else if (cells.every((c) => c.dataset.value || c.classList.contains("tent"))) {
       assumeWarn("すべてのマスが埋まりました。「仮定を採用する」を押すと完成になります。");
     } else if (assumeWarnEl.classList.contains("err")) {
-      assumeWarn("ここから入れた数字や候補の変化は紫で表示します。矛盾が出たら「仮定前に戻り、この数字を除外」を押してください。");
+      assumeWarn("ここから入れた数字や候補の変化は紫で表示します。矛盾が出たら「仮定前に戻り、この数字を消す」を押してください。");
     }
   }
   function endAssume(how) {
@@ -113,7 +111,6 @@
 
   // 完成: 全マスが大きな数字（問題の数字か確定候補）で埋まり、赤字が無ければタイマーを止めて知らせる
   const clearBox = document.getElementById("clear");
-  const SOLVED_KEY = "sudoku-solved";
   let viewingSolved = false;
   function solvedRecord(givens) {
     try { return JSON.parse(localStorage.getItem(SOLVED_KEY) || "{}")[givens] || null; } catch (e) { return null; }
@@ -182,10 +179,6 @@
   const APP_URL = "https://takusaka-arch.github.io/sudoku/";
   const shareBox = document.getElementById("share-box");
   let shareData = null;
-  function jtime(ms) {
-    const t = Math.floor(ms / 1000), h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, sec = t % 60;
-    return (h ? h + "時間" : "") + (h || m ? m + "分" : "") + sec + "秒";
-  }
   function makeShare() {
     const o = progressObj(), g = o.givens, time = jtime(o.elapsed);
     // 完成したときは時間とヒント数、まだのときは「解いてみてください」を載せる
@@ -288,7 +281,7 @@
   const rpUnit = (u, n) => [...Array(9).keys()].map((k) => (u === 0 ? n * 9 + k : u === 1 ? k * 9 + n : (Math.floor(n / 3) * 3 + Math.floor(k / 3)) * 9 + (n % 3) * 3 + (k % 3)));
   const rpUnitName = (u, n) => (u === 0 ? `${n + 1}行目` : u === 1 ? `${n + 1}列目` : `${BOX_NAMES[n]}のブロック`);
   // マスを 行×9+列 の順に並べる（盤の DOM はブロックごとの順なので）
-  const rpCells = () => { const a = []; board.querySelectorAll(".cell").forEach((c) => { a[c.dataset.row * 9 + +c.dataset.col] = c; }); return a; };
+  const rpCells = cellsRC;
   const rpCount = (m) => { let n = 0; for (let d = 1; d <= 9; d++) if (m & (1 << d)) n++; return n; };
   // 再生する手と、1手ごとの盤・候補・理由をまとめて作る
   function replayData() {
@@ -552,7 +545,7 @@
     add(3, n, "end");
     return { list, total: t };
   }
-  const rpvFmt = (s) => { s = Math.ceil(s); return (s >= 60 ? Math.floor(s / 60) + "分" : "") + (s % 60) + "秒"; };
+  const rpvFmt = (s) => jtime(Math.ceil(s) * 1000);
   function rpvUpdateLen() {
     if (!rpvData) return;
     rpvLen.textContent = `動画の長さ：約${rpvFmt(rpvPlan().total)}（作るのにも同じだけ時間がかかります）`;

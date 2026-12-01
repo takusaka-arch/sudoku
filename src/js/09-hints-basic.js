@@ -9,11 +9,7 @@
     if (board.dataset.mode !== "solve") return;
     markConflicts();
     const cells = [...board.querySelectorAll(".cell")];
-    const val = (o) => o.dataset.value || (o.classList.contains("tent") ? o.querySelector(".big").textContent : "");
-    const peers = (a, b) => a.dataset.row === b.dataset.row || a.dataset.col === b.dataset.col
-      || (Math.floor(a.dataset.row / 3) === Math.floor(b.dataset.row / 3) && Math.floor(a.dataset.col / 3) === Math.floor(b.dataset.col / 3));
-    const can = (o, n) => !val(o) && !o.querySelector(`.cand[data-n="${n}"]`).classList.contains("off")
-      && !cells.some((x) => x !== o && val(x) === n && peers(x, o));
+    const val = cellVal, can = (o, n) => canPut(cells, o, n);
     const digits = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
     const units = [];
     for (let i = 0; i < 9; i++) units.push((o) => +o.dataset.row === i);
@@ -104,11 +100,7 @@
     if (board.dataset.mode !== "solve") return;
     markConflicts();
     const cells = [...board.querySelectorAll(".cell")];
-    const val = (o) => o.dataset.value || (o.classList.contains("tent") ? o.querySelector(".big").textContent : "");
-    const peers = (a, b) => a.dataset.row === b.dataset.row || a.dataset.col === b.dataset.col
-      || (Math.floor(a.dataset.row / 3) === Math.floor(b.dataset.row / 3) && Math.floor(a.dataset.col / 3) === Math.floor(b.dataset.col / 3));
-    const can = (o, n) => !val(o) && !o.querySelector(`.cand[data-n="${n}"]`).classList.contains("off")
-      && !cells.some((x) => x !== o && val(x) === n && peers(x, o));
+    const val = cellVal, can = (o, n) => canPut(cells, o, n);
     const box = (o) => Math.floor(o.dataset.row / 3) * 3 + Math.floor(o.dataset.col / 3);
     const DIGITS = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
     // found: [{ d: 数字, spots: 色を付けるマス, gone: 消せる候補のマス }]

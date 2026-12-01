@@ -21,9 +21,8 @@
   function hintState() {
     if (board.dataset.mode !== "solve") return null;
     markConflicts();
-    const el = [];
-    board.querySelectorAll(".cell").forEach((o) => { el[+o.dataset.row * 9 + +o.dataset.col] = o; });
-    const fixed = el.map((o) => Number(o.dataset.value || (o.classList.contains("tent") ? o.querySelector(".big").textContent : 0)));
+    const el = cellsRC();
+    const fixed = el.map((o) => Number(cellVal(o)));
     const cand = el.map((o, i) => fixed[i] ? [] : DIGS.filter((d) => !o.querySelector(`.cand[data-n="${d}"]`).classList.contains("off")
       && !fixed.some((v, j) => v === d && sees(i, j))));
     return { el, fixed, cand };
@@ -420,8 +419,7 @@
     const st = hintState();
     if (!st) return;
     const { fixed, cand } = st;
-    if (!hintEngine) hintEngine = sudokuGen({ postMessage() {} }, GEN_RULES);
-    const proof = hintEngine.contradiction({ v: fixed, cand: cand.map((ds) => ds.reduce((m, d) => m | (1 << d), 0)) });
+    const proof = engine().contradiction({ v: fixed, cand: cand.map((ds) => ds.reduce((m, d) => m | (1 << d), 0)) });
     if (proof) {
       const { i, d, answer, contradiction: bad } = proof;
       const unit = bad.kind === "unit" ? unitsName(bad.unit) : "";
@@ -446,14 +444,13 @@
     const st = hintState();
     if (!st) return;
     const { fixed, cand } = st;
-    if (!hintEngine) hintEngine = sudokuGen({ postMessage() {} }, GEN_RULES);
     const masks = toMasks(cand);
     workMsg.classList.remove("err");
-    if (hintEngine.contradiction({ v: fixed, cand: masks })) {
+    if (engine().contradiction({ v: fixed, cand: masks })) {
       workMsg.textContent = "ヒント：今は、ふつうの「背理法」（★6つ）で進められます。先に「背理法」のヒントを使ってください。";
       return;
     }
-    const proof = hintEngine.deepContradiction({ v: fixed, cand: masks });
+    const proof = engine().deepContradiction({ v: fixed, cand: masks });
     if (!proof) {
       workMsg.textContent = "ヒント：今は、2段までの仮定（深い背理法）でも矛盾が見つかりません。";
       return;
@@ -478,12 +475,8 @@
     if (board.dataset.mode !== "solve") return;
     markConflicts();
     const cells = [...board.querySelectorAll(".cell")];
-    const val = (o) => o.dataset.value || (o.classList.contains("tent") ? o.querySelector(".big").textContent : "");
-    const peers = (a, b) => a.dataset.row === b.dataset.row || a.dataset.col === b.dataset.col
-      || (Math.floor(a.dataset.row / 3) === Math.floor(b.dataset.row / 3) && Math.floor(a.dataset.col / 3) === Math.floor(b.dataset.col / 3));
-    const can = (o, n) => !val(o) && !o.querySelector(`.cand[data-n="${n}"]`).classList.contains("off")
-      && !cells.some((x) => x !== o && val(x) === n && peers(x, o));
-    const at = (r, c) => cells.find((o) => +o.dataset.row === r && +o.dataset.col === c);
+    const can = (o, n) => canPut(cells, o, n);
+    const rc = cellsRC(), at = (r, c) => rc[r * 9 + c];
     const found = [];
     for (const d of ["1", "2", "3", "4", "5", "6", "7", "8", "9"]) {
       // byRow=true: 行で探して列から消す、false: 列で探して行から消す
@@ -531,11 +524,7 @@
     if (board.dataset.mode !== "solve") return;
     markConflicts();
     const cells = [...board.querySelectorAll(".cell")];
-    const val = (o) => o.dataset.value || (o.classList.contains("tent") ? o.querySelector(".big").textContent : "");
-    const peers = (a, b) => a.dataset.row === b.dataset.row || a.dataset.col === b.dataset.col
-      || (Math.floor(a.dataset.row / 3) === Math.floor(b.dataset.row / 3) && Math.floor(a.dataset.col / 3) === Math.floor(b.dataset.col / 3));
-    const can = (o, n) => !val(o) && !o.querySelector(`.cand[data-n="${n}"]`).classList.contains("off")
-      && !cells.some((x) => x !== o && val(x) === n && peers(x, o));
+    const val = cellVal, can = (o, n) => canPut(cells, o, n);
     // 「次に注目するマス」: 盤が同じあいだは、前に示した所を飛ばして次を探す
     const sig = focusSig();
     if (full || sig !== focusState.sig) { focusState.sig = sig; focusState.seen = new Set(); }
@@ -613,7 +602,7 @@
     // ここまでで見つからなければ、上級の解き方を順に使って候補を消し、答えの決まるマスを探す
     // 「答えと理由」は答えと理由まで、「注目するマス」はそのマスだけを示す
     {
-      const at = (i) => cells.find((o) => +o.dataset.row * 9 + +o.dataset.col === i);
+      const rc = cellsRC(), at = (i) => rc[i];
       const v = [], cand = [];
       for (let i = 0; i < 81; i++) {
         const o = at(i), x = val(o);
@@ -622,8 +611,7 @@
         if (!x) for (let d = 1; d <= 9; d++) if (can(o, String(d))) m |= 1 << d;
         cand.push(m);
       }
-      if (!hintEngine) hintEngine = sudokuGen({ postMessage() {} }, GEN_RULES);
-      const r = hintEngine.grade(null, { v, cand });
+      const r = engine().grade(null, { v, cand });
       const name = (i) => `${Math.floor(i / 9) + 1}行${(i % 9) + 1}列`;
       const mark = (i, d) => {
         const o = at(i);
@@ -692,7 +680,7 @@
           if (!full && seen.has(skey)) return focusDone();
           // 背理法（★6）で進めるか、深い背理法（★7）が要るか（深い背理法でも進めないときも★7とする）
           const masks = cand.slice();
-          const cname = hintEngine.contradiction({ v, cand: masks }) ? "背理法" : "深い背理法";
+          const cname = engine().contradiction({ v, cand: masks }) ? "背理法" : "深い背理法";
           if (!hintGate(TECH_LV[cname], () => runHint(full))) return;
           if (!full) {
             seen.add(skey);
@@ -724,9 +712,5 @@
   }
   // 注目するマスを示した盤の状態と、示した所（盤が変わったら最初から）
   const focusState = { sig: "", seen: new Set() };
-  function focusSig() {
-    return [...board.querySelectorAll(".cell")].map((o) =>
-      (o.dataset.value || (o.classList.contains("tent") ? o.querySelector(".big").textContent : "")) + [...o.querySelectorAll(".cand.off")].map((c) => c.dataset.n).join("")).join(",");
-  }
-  let hintEngine = null;
+  const focusSig = boardSig;
   const bitCount = (m) => { let n = 0; for (; m; m &= m - 1) n++; return n; };

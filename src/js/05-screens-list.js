@@ -96,9 +96,11 @@
     updatePhoto();
   }
   // 完成の記録があるのに一覧に無い問題（ver.103 より前に、回答中のファイルやドライブから開いて完成させたもの）を一覧に加える
+  // 完成の記録 { 問題の81桁: 完成した状態 }（07 の完成でも使う）
+  const SOLVED_KEY = "sudoku-solved";
   function addSolvedToList() {
     let solved = {};
-    try { solved = JSON.parse(localStorage.getItem("sudoku-solved") || "{}"); } catch (e) {}
+    try { solved = JSON.parse(localStorage.getItem(SOLVED_KEY) || "{}"); } catch (e) {}
     const list = loadAll();
     let added = false;
     for (const [givens, rec] of Object.entries(solved)) {
@@ -211,9 +213,9 @@
         // 完成の記録も消す（残っていると一覧に戻ってしまうため）
         if (!rest.some((q) => q.givens === p.givens)) {
           try {
-            const solved = JSON.parse(localStorage.getItem("sudoku-solved") || "{}");
+            const solved = JSON.parse(localStorage.getItem(SOLVED_KEY) || "{}");
             delete solved[p.givens];
-            localStorage.setItem("sudoku-solved", JSON.stringify(solved));
+            localStorage.setItem(SOLVED_KEY, JSON.stringify(solved));
           } catch (e) {}
         }
         renderList();

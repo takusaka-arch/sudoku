@@ -32,6 +32,21 @@
     board.appendChild(box);
   }
 
+  // ===== 盤のマスを読む共通の道具 =====
+  // 盤の DOM はブロックごとの並び（ブロック順）。行順（i = 行*9+列）が要るときは必ず cellsRC() を使う
+  const cellsRC = () => { const a = []; board.querySelectorAll(".cell").forEach((c) => { a[+c.dataset.row * 9 + +c.dataset.col] = c; }); return a; };
+  // マスの数字（問題の数字か確定候補）。入っていなければ ""
+  const cellVal = (o) => o.dataset.value || (o.classList.contains("tent") ? o.querySelector(".big").textContent : "");
+  // 2つのマスが同じ行・列・ブロックにある
+  const sameUnit = (a, b) => a.dataset.row === b.dataset.row || a.dataset.col === b.dataset.col
+    || (Math.floor(a.dataset.row / 3) === Math.floor(b.dataset.row / 3) && Math.floor(a.dataset.col / 3) === Math.floor(b.dataset.col / 3));
+  // マス o に数字 n（文字）を入れられる：空いていて、消しておらず、同じ行・列・ブロックに n が入っていない（cells = 盤の全マス）
+  const canPut = (cells, o, n) => !cellVal(o) && !o.querySelector(`.cand[data-n="${n}"]`).classList.contains("off")
+    && !cells.some((x) => x !== o && cellVal(x) === n && sameUnit(x, o));
+
+  // 盤の状態（入っている数字と消した候補）を1つの文字列にする。盤が変わったかどうかを比べるのに使う
+  const boardSig = () => [...board.querySelectorAll(".cell")].map((o) => cellVal(o) + [...o.querySelectorAll(".cand.off")].map((c) => c.dataset.n).join("")).join(",");
+
   // 盤の下で選んだ数字を、候補として残っているマスで点滅させる
   // （消しておらず、同じ行・列・ブロックに問題の数字や確定候補として同じ数字が無いマス）
   // 問題の数字・確定候補を1回押すと、同じ数字の問題の数字・確定候補に色を付ける（もう一度押すと消す）
@@ -40,7 +55,7 @@
     board.querySelectorAll(".cell.same-num").forEach((x) => x.classList.remove("same-num"));
     if (!sameNum) return;
     board.querySelectorAll(".cell").forEach((o) => {
-      if ((o.dataset.value || (o.classList.contains("tent") ? o.querySelector(".big").textContent : "")) === sameNum) o.classList.add("same-num");
+      if (cellVal(o) === sameNum) o.classList.add("same-num");
     });
   }
   function applyHighlight() {
@@ -52,7 +67,7 @@
     {
       const cnt = {};
       board.querySelectorAll(".cell").forEach((o) => {
-        const v = o.dataset.value || (o.classList.contains("tent") ? o.querySelector(".big").textContent : "");
+        const v = cellVal(o);
         if (v) cnt[v] = (cnt[v] || 0) + 1;
       });
       const slots = (board.dataset.hl || "").split(",");
@@ -76,7 +91,7 @@
     const list = (board.dataset.hl || "").split(",");
     if (!list.some(Boolean) || board.dataset.mode !== "solve") return;
     const cells = [...board.querySelectorAll(".cell")];
-    const val = (o) => o.dataset.value || (o.classList.contains("tent") ? o.querySelector(".big").textContent : "");
+    const val = cellVal;
     // 選んだ順に色を変える（1つ目は黄、2つ目は青、3つ目は緑、4つ目はピンク）
     list.forEach((n, k) => {
       if (!n) return;
