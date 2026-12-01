@@ -64,11 +64,14 @@
       for (const ch of combos(ds, k)) {
         const where = [...new Set(ch.flatMap((d) => spots[d]))];
         if (where.length !== k) continue;
-        let smaller = false;
-        for (let m = 2; m < k && !smaller; m++) for (const sub of combos(ch, m)) if (new Set(sub.flatMap((d) => spots[d])).size === m) { smaller = true; break; }
-        if (smaller) continue;
+        // 中に小さい組（2つの組など）があるときは、その小さい組で消せる候補は除き、この組でなければ消せない候補があるときだけ出す
+        const covered = new Set();
+        for (let m = 2; m < k; m++) for (const sub of combos(ch, m)) {
+          const sw = [...new Set(sub.flatMap((d) => spots[d]))];
+          if (sw.length === m) for (const i of sw) for (const d of cand[i]) if (!sub.includes(d)) covered.add(i * 10 + +d);
+        }
         const gone = where.flatMap((i) => cand[i].filter((d) => !ch.includes(d)).map((d) => [i, d]));
-        if (!gone.length) continue;
+        if (!gone.some(([i, d]) => !covered.has(i * 10 + +d))) continue;
         const key = "H" + ch.join("") + where.sort((a, b) => a - b).join(",");
         if (seen.has(key)) continue;
         seen.add(key);
@@ -79,11 +82,13 @@
       for (const ch of combos(small, k)) {
         const uni = [...new Set(ch.flatMap((i) => cand[i]))].sort();
         if (uni.length !== k) continue;
-        let smaller = false;
-        for (let m = 2; m < k && !smaller; m++) for (const sub of combos(ch, m)) if (new Set(sub.flatMap((i) => cand[i])).size === m) { smaller = true; break; }
-        if (smaller) continue;
+        const covered = new Set();
+        for (let m = 2; m < k; m++) for (const sub of combos(ch, m)) {
+          const su = [...new Set(sub.flatMap((i) => cand[i]))];
+          if (su.length === m) for (const i of empt) if (!sub.includes(i)) for (const d of su) covered.add(i * 10 + +d);
+        }
         const gone = empt.filter((i) => !ch.includes(i)).flatMap((i) => cand[i].filter((d) => uni.includes(d)).map((d) => [i, d]));
-        if (!gone.length) continue;
+        if (!gone.some(([i, d]) => !covered.has(i * 10 + +d))) continue;
         const key = "N" + uni.join("") + ch.join(",");
         const old = found.find((f) => f.key === key);
         if (old) { old.gone.push(...gone); continue; }
@@ -114,11 +119,16 @@
       for (const ch of combos(lines, 3)) {
         const ks = [...new Set(ch.flatMap((x) => x.ks))];
         if (ks.length !== 3) continue;
-        if (combos(ch, 2).some((p) => new Set(p.flatMap((x) => x.ks)).size === 2)) continue; // Xウイングで分かるもの
+        // 中にXウイングがあるときは、そのXウイングで消せる候補は除き、ソードフィッシュでなければ消せない候補があるときだけ出す
+        const covered = new Set();
+        for (const p of combos(ch, 2)) {
+          const pk = [...new Set(p.flatMap((x) => x.ks))];
+          if (pk.length === 2) for (let line = 0; line < 9; line++) if (!p.some((x) => x.line === line)) for (const k of pk) covered.add(at(line, k));
+        }
         const ls = ch.map((x) => x.line);
         const gone = [];
         for (let line = 0; line < 9; line++) if (!ls.includes(line)) for (const k of ks) if (cand[at(line, k)].includes(d)) gone.push([at(line, k), d]);
-        if (gone.length) found.push({ marks: ch.flatMap((x) => x.ks.map((k) => [at(x.line, k), d])), gone, d, byRow });
+        if (gone.some(([i]) => !covered.has(i))) found.push({ marks: ch.flatMap((x) => x.ks.map((k) => [at(x.line, k), d])), gone, d, byRow });
       }
     }
     if (!found.length) return noHint("ソードフィッシュ");
@@ -144,7 +154,8 @@
         if (base.length !== 1) continue;
         const ta = at(a.line, a.ks.find((k) => k !== base[0])), tb = at(b.line, b.ks.find((k) => k !== base[0]));
         const four = [at(a.line, base[0]), at(b.line, base[0]), ta, tb];
-        const gone = [...Array(81).keys()].filter((i) => !four.includes(i) && sees(i, ta) && sees(i, tb) && cand[i].includes(d)).map((i) => [i, d]);
+        // そろった側の端（four の前の2マス）も、両方の先から見えれば消せる（計算エンジンと同じ）
+        const gone = [...Array(81).keys()].filter((i) => sees(i, ta) && sees(i, tb) && cand[i].includes(d)).map((i) => [i, d]);
         if (gone.length) found.push({ marks: four.map((i) => [i, d]), gone, d });
       }
     }

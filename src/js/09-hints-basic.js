@@ -26,6 +26,8 @@
         if (chosen.length === k) {
           const where = [...new Set(chosen.flatMap((d) => spots[d]))];
           if (where.length !== k) return;
+          // 消せる候補（その2マスのほかの数字）があるものだけ（計算エンジンの「2つの数字のペア」と同じ決まり）
+          if (!where.some((o) => digits.some((d) => !chosen.includes(d) && can(o, d)))) return;
           // 行とブロックで同じ組が見つかったときは1つにまとめる
           const key = chosen.join("") + where.map((o) => cells.indexOf(o)).sort((x, y) => x - y).join(",");
           if (seen.has(key)) return;
@@ -45,6 +47,7 @@
           const where = [a.o, b.o];
           const gone = inUnit.filter((o) => !where.includes(o)).flatMap((o) => a.ds.filter((d) => can(o, d)).map((d) => o.querySelector(`.cand[data-n="${d}"]`)));
           const key = "N" + a.ds.join("") + where.map((o) => cells.indexOf(o)).sort((x, y) => x - y).join(",");
+          if (!gone.length) continue; // 消せる候補があるものだけ
           if (seen.has(key.slice(1))) continue; // 隠れペアとしても見つかっているときは、そちらだけ出す
           const old = found.find((f) => f.key === key);
           if (old) { old.gone.push(...gone); continue; }
@@ -57,8 +60,8 @@
       workMsg.textContent = "ヒント：隠れペアもネイキッドペアも、今はありません。";
       return;
     }
-    // その組で新しく消せる候補があるときだけ、ヒントを使った回数に数える
-    countHint(found.some((p) => (p.gone || []).length || (!p.naked && p.where.some((o) => digits.some((d) => !p.ds.includes(d) && can(o, d))))));
+    // 示す組はどれも消せる候補があるので、ヒントを使った回数に数える
+    countHint();
     found.forEach((p, i) => {
       const color = PAIR_COLORS[i % PAIR_COLORS.length];
       for (const o of p.where) for (const d of p.ds) {
