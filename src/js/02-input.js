@@ -331,6 +331,14 @@
       prompt.textContent = "数字が1つも登録されていません。問題の数字を入れてから押してください";
       return;
     }
+    let digits = "";
+    for (let r = 0; r < 9; r++) for (let c = 0; c < 9; c++) digits += cellAt(r, c).dataset.value || "0";
+    // 答えがちょうど1つの問題だけ登録できる
+    const bad = uniqueProblemMsg(digits);
+    if (bad) {
+      prompt.textContent = bad + "問題の数字を確かめてから、もう一度「問題登録完了」を押してください";
+      return;
+    }
     board.querySelectorAll(".cell.ocr-unsure").forEach((c) => c.classList.remove("ocr-unsure"));
     // 名前を付けて保存（同じ名前なら上書き、未入力なら日時で名前を付ける）
     let name = pname.value.trim();
@@ -339,8 +347,6 @@
       name = `問題 ${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}`;
       pname.value = name;
     }
-    let digits = "";
-    for (let r = 0; r < 9; r++) for (let c = 0; c < 9; c++) digits += cellAt(r, c).dataset.value || "0";
     const list = loadAll().filter((p) => p.name !== name && p.name !== currentName);
     list.push({ name, givens: digits, saved: new Date().toISOString() });
     const ok = saveAll(list);
