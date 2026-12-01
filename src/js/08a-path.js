@@ -23,11 +23,11 @@
     const v = new Array(81).fill(0);
     board.querySelectorAll(".cell").forEach((o) => {
       const i = +o.dataset.row * 9 + +o.dataset.col;
-      v[i] = Number(o.dataset.value || (o.classList.contains("tent") ? o.querySelector(".big").textContent : 0)) || 0;
+      v[i] = Number(cellVal(o)) || 0;
     });
     return v;
   }
-  // 現在の盤で利用者が明示的に除外した候補。未選択（書き込み方式）は除外扱いにしない。
+  // 現在の盤で利用者が消した候補。書き込み方式で青にしていないだけの候補は、消したものとしない。
   function boardOff() {
     const off = new Array(81).fill(0);
     board.querySelectorAll(".cell").forEach((o) => {
@@ -80,8 +80,7 @@
     workMsg.textContent = "正解への道筋を計算しています…";
     // 文字を出してから計算する（難しい問題は少し時間がかかる）
     setTimeout(() => {
-      if (!hintEngine) hintEngine = sudokuGen({ postMessage() {} }, GEN_RULES);
-      path = hintEngine.solvePath(v, solution.sol, { off, allowAnswers: pathAllowAnswers.checked });
+      path = engine().solvePath(v, solution.sol, { off, allowAnswers: pathAllowAnswers.checked });
       path.fromNow = fromNow;
       path.start = v;
       path.startOff = off;
@@ -119,7 +118,7 @@
   // （正解データは進めなくなったときだけ使うので、止まるまでのページは同じになる）
   function continueWithAnswers() {
     const at = path.pages.length;
-    const next = hintEngine.solvePath(path.start, solution.sol, { off: path.startOff, allowAnswers: true });
+    const next = engine().solvePath(path.start, solution.sol, { off: path.startOff, allowAnswers: true });
     Object.assign(next, { fromNow: path.fromNow, given: path.given, start: path.start, startOff: path.startOff });
     path = next;
     pathAt = Math.min(at, path.pages.length);

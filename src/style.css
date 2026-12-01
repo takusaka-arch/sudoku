@@ -195,7 +195,7 @@ p.note u { color: var(--ink); text-underline-offset: 3px; text-decoration-thickn
 /* 2つの組に入っている数字は、2色を斜めに分けて示す */
 .cell .cand.pgrp.pgrp2 { background: linear-gradient(135deg, color-mix(in srgb, var(--pg) 30%, var(--paper)) 50%, color-mix(in srgb, var(--pg2) 30%, var(--paper)) 50%); box-shadow: inset 0 0 0 2px var(--pg), inset 0 0 0 4px var(--pg2); }
 .key.hint { background: var(--hint-bg); border-color: var(--error); color: var(--error); }
-/* 除外した候補は消して見えなくする（同じ場所をもう一度3回押すと戻る） */
+/* 消した候補は見えなくする（同じ場所をもう一度3回押すと戻る） */
 .cand.off, .cand.off.shadow { color: transparent; text-decoration: none; }
 /* 書き込み方式：候補（青）にした数字だけを表示する（PCはマスにマウスを乗せると、選べる数字を薄く表示） */
 .board[data-mode="solve"][data-style-write] .cell:not(.fixed):not(.tent) .cand:not(.pick):not(.hint):not(.pair) { color: transparent; }
@@ -452,7 +452,8 @@ button#done:focus-visible, button#edit:focus-visible, button#reset:focus-visible
 .tut-pick { width: 100%; }
 .tut-videos { width: 100%; text-align: left; }
 .tut-video-h { margin: 12px 0 4px; font-weight: 700; }
-.tut-video-h:first-child { margin-top: 0; }
+.tut-video-h:first-child, .tut-video-note + .tut-video-h { margin-top: 0; }
+.tut-video-note { margin: 0 0 6px; font-size: 0.85rem; color: var(--error); }
 .tut-video { width: 100%; max-height: 62vh; object-fit: contain; border-radius: 8px; background: #000; }
 .tut-feat { display: grid; gap: 6px; width: 100%; text-align: left; }
 @media (min-width: 560px) { .tut-feat { grid-template-columns: 1fr 1fr; } }

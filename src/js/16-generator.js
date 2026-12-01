@@ -2,7 +2,6 @@
   // （src/js/ の全ファイルで1つの (function () { … })(); になる。まとめ方は tools/build.py）
   // 問題を自動で作る: レベルを選ぶと裏で作り、一覧に保存して開く。最難関は時間がかかるので、アプリを開いている間に裏で作ってストックしておく
   const GEN_STOCK_KEY = "sudoku-gen-stock8", GEN_STOCK_MAX = 10;  // 背理法の手順が変わったので、新しい判定で作り置きする
-  try { localStorage.removeItem("sudoku-gen-stock"); localStorage.removeItem("sudoku-gen-stock2"); localStorage.removeItem("sudoku-gen-stock3"); localStorage.removeItem("sudoku-gen-stock4"); localStorage.removeItem("sudoku-gen-stock5"); localStorage.removeItem("sudoku-gen-stock6"); localStorage.removeItem("sudoku-gen-stock7"); } catch (e) {}
   // 難易度の説明文は 01a-levels.js の DIFFICULTIES と TECHNIQUES から作る（レベルを変えると説明もそろって変わる）
   const genLevels = DIFFICULTIES.map((d, i) => {
     const lo = i ? DIFFICULTIES[i - 1].maxLv + 1 : 1;
@@ -14,9 +13,9 @@
     return { label: d.label, desc: `${stars}の解き方（${names}）が必要です${noContra}` };
   });
   const genBox = document.getElementById("gen-box"), genMsg = document.getElementById("gen-msg"), genLevelsEl = document.getElementById("gen-levels");
-  // 初級・中級・難問は、問題の数字の数を選べる（17〜25個、はじめは22個）。最難関は DIFFICULTIES の maxGivens 個以下のまま
-  const GEN_COUNT_KEY = "sudoku-gen-count", GEN_COUNT_MIN = 17, GEN_COUNT_MAX = 25, GEN_COUNT_DEFAULT = 22;
-  const GEN_LOW_KEY = "sudoku-gen-low1", GEN_LOW_MAX = 20, GEN_LOW_PER = 10;  // 20個以下の作り置き（下の genLow）
+  // 初級・中級・難問は、問題の数字の数を選べる（範囲とはじめの値は 01a-levels.js の GEN_COUNT）。最難関は DIFFICULTIES の maxGivens 個以下のまま
+  const GEN_COUNT_KEY = "sudoku-gen-count", GEN_COUNT_MIN = GEN_COUNT.min, GEN_COUNT_MAX = GEN_COUNT.max, GEN_COUNT_DEFAULT = GEN_COUNT.def;
+  const GEN_LOW_KEY = "sudoku-gen-low1", GEN_LOW_MAX = GEN_COUNT.lowMax, GEN_LOW_PER = 10;  // lowMax 個以下の作り置き（下の genLow）
   const genCountEl = document.getElementById("gen-count"), genCountNote = document.getElementById("gen-count-note"), genBestBtn = document.getElementById("gen-best");
   for (let n = GEN_COUNT_MIN; n <= GEN_COUNT_MAX; n++) {
     const o = document.createElement("option");
@@ -136,18 +135,18 @@
     openProblem(p);
   }
   function makeProblem(level) {
-    if (level === 4) {
+    if (level === TOP_LEVEL) {
       const list = genStock();
       if (list.length) {
         genStock(list.slice(1));
         genHunt();
-        return finishGen(4, list[0]);
+        return finishGen(TOP_LEVEL, list[0]);
       }
     }
-    const target = level === 4 ? 0 : +genCountEl.value;
+    const target = level === TOP_LEVEL ? 0 : +genCountEl.value;
     // 20個以下を選んだときは、作り置きにちょうどの数があればそれを使う。なければ作りながら、作り置きのいちばん近いものも選べるようにする
     let fromStock = null;
-    if (level < 4 && target <= GEN_LOW_MAX) {
+    if (level < TOP_LEVEL && target <= GEN_LOW_MAX) {
       const mine = genLowOf(level);
       const exact = mine.find((x) => givensN(x.g) === target);
       if (exact) { takeLow(exact.g); genHuntLow(); return finishGen(level, exact.g); }
@@ -158,17 +157,17 @@
     genMsg.classList.remove("err");
     genBestBtn.hidden = true;
     if (fromStock) setGenBest(fromStock.g, givensN(fromStock.g), true);
-    genMsg.textContent = level === 4
+    genMsg.textContent = level === TOP_LEVEL
       ? "最難関の問題を作っています。見つかるまで時間がかかることがあります（この画面のままお待ちください）…"
       : `${genLevels[level - 1].label}・数字${target}個の問題を作っています…`;
     drawGenLevels();
-    genWorker.postMessage(level === 4 ? { type: "hunt", on: true } : { type: "make", id, level, target });
+    genWorker.postMessage(level === TOP_LEVEL ? { type: "hunt", on: true } : { type: "make", id, level, target });
   }
   // 数を指定して作っている間の様子（1秒ごと）。ちょうどの数が見つからないうちは、いちばん近い問題で始めるボタンを出す
   genHandlers.push((m) => {
     if (m.type !== "progress" || !genWaiting || m.id !== genWaiting.id) return;
     const w = genWaiting, sec = Math.round((Date.now() - w.start) / 1000);
-    const time = sec >= 60 ? `${Math.floor(sec / 60)}分${sec % 60}秒` : `${sec}秒`;
+    const time = jtime(sec * 1000);
     if (m.bestN && m.bestGivens && (!w.bestN || m.bestN < w.bestN)) setGenBest(m.bestGivens, m.bestN, false);
     genMsg.textContent = `${genLevels[w.level - 1].label}・数字${w.target}個の問題を作っています…（${time}・${m.tries}回試しました）`
       + (w.bestN ? `\nまだ${w.target}個のものは見つかっていません。いちばん近いのは${w.bestN}個の問題です。` : "");
@@ -191,13 +190,13 @@
     if (!genWaiting) return;
     if (m.type === "made" && m.id === genWaiting.id) return finishGen(m.level, m.givens);
     // 最難関を待っている間に見つかったら、ストックから取り出して開く
-    if (m.type === "stock" && genWaiting.level === 4) {
+    if (m.type === "stock" && genWaiting.level === TOP_LEVEL) {
       const list = genStock();
-      if (list.length) { genStock(list.slice(1)); genHunt(); finishGen(4, list[0]); }
+      if (list.length) { genStock(list.slice(1)); genHunt(); finishGen(TOP_LEVEL, list[0]); }
     }
   });
   function closeGen() {
-    if (genWaiting && genWaiting.level !== 4) genWorker.postMessage({ type: "cancel", id: genWaiting.id });
+    if (genWaiting && genWaiting.level !== TOP_LEVEL) genWorker.postMessage({ type: "cancel", id: genWaiting.id });
     genWaiting = null;
     genMsg.textContent = "";
     genBestBtn.hidden = true;

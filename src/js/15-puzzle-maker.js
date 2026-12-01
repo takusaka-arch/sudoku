@@ -24,8 +24,8 @@
     const pop = (m) => { let n = 0; while (m) { m &= m - 1; n++; } return n; };
     const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
-    // 答えの数を数える（limit 個見つけたら止める）
-    function count(g, limit) {
+    // 答えの数を数える（limit 個見つけたら止める）。out を渡すと、最初に見つけた答えを out.sol（81桁の文字列）に入れる
+    function count(g, limit, out) {
       const row = new Array(9).fill(0), col = new Array(9).fill(0), box = new Array(9).fill(0);
       const a = g.slice();
       for (let i = 0; i < 81; i++) if (a[i]) {
@@ -41,7 +41,7 @@
           const c = pop(m);
           if (c < bc) { bc = c; best = i; bm = m; if (c <= 1) break; }
         }
-        if (best < 0) { n++; return; }
+        if (best < 0) { n++; if (out && !out.sol) out.sol = a.join(""); return; }
         for (const d of bits(bm)) {
           const b = 1 << d;
           a[best] = d; row[rowOf(best)] |= b; col[colOf(best)] |= b; box[boxOf(best)] |= b;
@@ -69,7 +69,7 @@
       return a;
     }
     // 人の解き方で解いて、必要だった一番難しい解き方のレベルを返す（解き切れなければ 4）
-    // start を渡すと「答えと理由」用。trial は仮定後の盤をすべての論理解法で検証する（仮定は重ねない）。
+    // start を渡すと「答えと理由」用。trial は仮定後の盤をすべての解き方で調べる（この中ではさらに仮定しない）。
     // deep: 目標時間で、背理法で進めないとき深い背理法も使う（自動作成の難易度の判定では使わない）
     function grade(g, start, timing, trial = false, deep = false) {
       const v = start ? start.v.slice() : g.slice(), cand = start ? start.cand.slice() : new Array(81).fill(ALL);
@@ -539,7 +539,7 @@
         return v.filter((x) => !x).length >= EXTREME.minLeft ? TOP : TOP - 0.5;
       }
     }
-    // ヒントと標準時間で共通の背理法。候補が2つのマスで1回だけ仮定し、すべての論理解法で矛盾を探す。
+    // ヒントと標準時間で共通の背理法。候補が2つのマスで1回だけ仮定し、すべての解き方で矛盾を探す（2段の仮定は deepContradiction）。
     function contradiction(start) {
       for (let i = 0; i < 81; i++) {
         if (start.v[i] || pop(start.cand[i]) !== 2) continue;
@@ -679,7 +679,7 @@
     function attempt(level, target, best) {
       const g = full();
       const sol = g.slice();
-      const want = target || rules.difficulties[level - 1].minGivens;
+      const want = target || rules.difficulties[level - 1].minGivens || rules.genCount.min;
       const fits = (h) => count(h, 2) === 1 && (level === TOP || grade(h) <= level);
       let left = 81;
       for (const i of shuffle([...Array(81).keys()])) {
@@ -756,12 +756,12 @@
         const p = attempt(TOP);
         if (p) self.postMessage({ type: "stock", givens: p });
       } else if (lowLevels.length) {
-        // 一番少ない数（17個）を目ざして減らし、lowMax 個以下まで減ったものを知らせる
-        const level = lowLevels[lowTurn % lowLevels.length], best = {};
+        // 選べる一番少ない数（genCount.min）を目ざして減らし、lowMax 個以下まで減ったものを知らせる
+        const level = lowLevels[lowTurn % lowLevels.length], best = {}, fewest = rules.genCount.min;
         lowTurn++;
-        const p = attempt(level, 17, best);
+        const p = attempt(level, fewest, best);
         const g = p || best.givens;
-        const n = p ? 17 : best.n;
+        const n = p ? fewest : best.n;
         if (g && n <= lowMax) self.postMessage({ type: "stock-low", level, n, givens: g });
       } else return;
       busy = true;

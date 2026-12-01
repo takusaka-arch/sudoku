@@ -103,8 +103,7 @@
   const AUTOERASE_KEY = "sudoku-autoerase";
   // 保存した状態に戻しても、タイマーは戻さず今のまま続ける（設定はなし）。ヒントを控えるレベル
   const HINTLIMIT_KEY = "sudoku-hintlimit";
-  try { localStorage.removeItem("sudoku-snaptimer"); } catch (e) {}
-  const hintLimit = () => { try { return Math.max(0, Math.min(7, +localStorage.getItem(HINTLIMIT_KEY) || 0)); } catch (e) { return 0; } };
+  const hintLimit = () => { try { return Math.max(0, Math.min(MAX_LV, +localStorage.getItem(HINTLIMIT_KEY) || 0)); } catch (e) { return 0; } };
   const autoErase = () => { try { return localStorage.getItem(AUTOERASE_KEY) === "1"; } catch (e) { return false; } };
   function toggleSure(cell, target) {
     if (board.dataset.mode !== "solve" || cell.classList.contains("fixed")) return;
@@ -371,6 +370,11 @@
     const s = Math.floor(ms / 1000), p2 = (n) => String(n).padStart(2, "0");
     const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60;
     return (h ? h + ":" + p2(m) : p2(m)) + ":" + p2(s % 60);
+  }
+  // 「1時間2分3秒」「2分3秒」「3秒」の形（時間の表示はタイマー以外これを使う）
+  function jtime(ms) {
+    const t = Math.floor(ms / 1000), h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, sec = t % 60;
+    return (h ? h + "時間" : "") + (h || m ? m + "分" : "") + sec + "秒";
   }
   function drawTimer() {
     timerEl.textContent = fmt(elapsed + (startedAt ? Date.now() - startedAt : 0));

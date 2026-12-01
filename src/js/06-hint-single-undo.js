@@ -101,7 +101,7 @@
       if (o === cell) return;
       const orr = +o.dataset.row, oc = +o.dataset.col;
       if (orr !== r && oc !== c && !(Math.floor(orr / 3) === Math.floor(r / 3) && Math.floor(oc / 3) === Math.floor(c / 3))) return;
-      const v = o.dataset.value || (o.classList.contains("tent") ? o.querySelector(".big").textContent : "");
+      const v = cellVal(o);
       if (v) used.add(v);
     });
     const back = [...cell.querySelectorAll(".cand.off")].filter((x) => !used.has(x.dataset.n));

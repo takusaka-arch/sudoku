@@ -22,7 +22,7 @@
     { name: "クレーミング", lv: 2,
       desc: "行（列）の中で1つのブロックにしか入らない数字と、それでそのブロックの中から消せる候補を示します" },
     { name: "2つの数字のペア", lv: 2,
-      desc: "隠れペア（2つの数字が同じ2マスにしか入らない）と、ネイキッドペア（候補が同じ2つだけのマスが2つある）を、組ごとに色分けします" },
+      desc: "隠れペア（2つの数字が同じ2マスにしか入らない）と、ネイキッドペア（候補が同じ2つだけのマスが2つある）を、消せる候補があるものだけ組ごとに色分けします" },
     { name: "3つの数字の組", lv: 3,
       desc: "隠れた3つの組と、ネイキッド3つの組（3マスの候補を合わせると3つの数字だけ）を、消せる候補と一緒に示します" },
     { name: "Xウイング", lv: 3,
@@ -65,15 +65,22 @@
   const TARGET_SEC = { 1: 5, 2: 90, 3: 180, 4: 300, 5: 420, 6: 600, 7: 1200 };
 
   // 自動作成の難易度。maxLv = 使ってよい一番高いレベル（その1つ下の難易度の maxLv より上のレベルが、少なくとも1手は必要）
-  // minGivens = 問題の数字をこれより少なくはしない
+  // 一番最後の難易度（最難関）は背理法が必要なもので、作り方がほかと違う（画面では数字の数を選ばず、裏で作り置きする）
   const DIFFICULTIES = [
-    { label: "初級", maxLv: 1, minGivens: 36 },
-    { label: "中級", maxLv: 3, minGivens: 26 },
-    { label: "難問", maxLv: 5, minGivens: 22 },
-    // 最難関 = 背理法が必要。問題の数字は maxGivens 個以下、背理法以外で解き進めて minLeft マス以上残り、
+    { label: "初級", maxLv: 1 },
+    { label: "中級", maxLv: 3 },
+    { label: "難問", maxLv: 5 },
+    // 最難関 = 背理法が必要。問題の数字は minGivens 個を目ざして減らし maxGivens 個以下、背理法以外で解き進めて minLeft マス以上残り、
     // レベル highLv 以上の手を minHighSteps 回以上使うもの
     { label: "最難関", maxLv: 6, minGivens: 17, maxGivens: 21, minLeft: 15, highLv: 4, minHighSteps: 4 },
   ];
+  // 最難関の番号（1から数える）
+  const TOP_LEVEL = DIFFICULTIES.length;
+  // ヒントのレベルの一番上（★の数の最大）
+  const MAX_LV = Math.max(...TECHNIQUES.map((t) => t.lv));
+
+  // 初級〜難問で選べる問題の数字の数。def = はじめの値、lowMax 個以下は作るのに時間がかかるので裏で作り置きする
+  const GEN_COUNT = { min: 17, max: 25, def: 22, lowMax: 20 };
 
   // 問題を作る計算（sudokuGen）に渡す決まり
-  const GEN_RULES = { techniques: TECHNIQUES, difficulties: DIFFICULTIES };
+  const GEN_RULES = { techniques: TECHNIQUES, difficulties: DIFFICULTIES, genCount: GEN_COUNT };

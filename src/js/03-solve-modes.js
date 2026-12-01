@@ -4,6 +4,9 @@
   const hintsEl = document.getElementById("hints-used");
   let hintsUsed = 0, hintPts = 0;
   // ヒントのポイント = hintPoints(レベル)（01a-levels.js。やさしいヒントほど多い）。「答えと理由」はその2倍
+  // 解き方の計算（15-puzzle-maker.js の sudokuGen）を画面側で使うときの入れ物。初めて使うときに作る
+  let hintEngine = null;
+  const engine = () => hintEngine || (hintEngine = sudokuGen({ postMessage() {} }, GEN_RULES));
   function hintPoints(lv) { return lv ? Math.max(1, HINT_PTS_BASE - lv) : 0; }
   function hintLevel(label) {
     const k = hintKinds.find((x) => x.label === label);
@@ -31,15 +34,14 @@
   // 目標（標準回答）時間の文字列。求められないときは ""
   function targetText() {
     if (!solution) return "";
-    const g = [...board.querySelectorAll(".cell")].sort((a, b) => (a.dataset.row * 9 + +a.dataset.col) - (b.dataset.row * 9 + +b.dataset.col)).map((c) => +((c.classList.contains("given") && c.dataset.value) || 0));
+    const g = cellsRC().map((c) => +((c.classList.contains("given") && c.dataset.value) || 0));
     try {
       // 深い背理法まで調べると時間がかかるので、同じ問題の結果は覚えておく（回答を始めるたび・完成のたびに計算し直さない）
       const key = g.join("") + (solution.sol || "");
       if (targetCache.key !== key) {
-        if (!hintEngine) hintEngine = sudokuGen({ postMessage() {} }, GEN_RULES);
-        hintEngine.grade(g, null, solution.sol || true, false, true);
+        engine().grade(g, null, solution.sol || true, false, true);
         targetCache.key = key;
-        targetCache.rec = (hintEngine.grade.steps || []).slice();
+        targetCache.rec = (engine().grade.steps || []).slice();
       }
       const rec = targetCache.rec;
       let sec = targetSeconds(rec);
@@ -56,8 +58,7 @@
   // ヒントを使った回数を数える。進まないヒント（消せる候補がない）と、盤が同じまま同じヒントを続けて押したときは数えない
   let hintKindNow = "", lastHint = "";
   function countHint(progress = true, pts, key = "") {
-    const sig = hintKindNow + key + "|" + [...board.querySelectorAll(".cell")].map((o) =>
-      (o.dataset.value || (o.classList.contains("tent") ? o.querySelector(".big").textContent : "")) + [...o.querySelectorAll(".cand.off")].map((c) => c.dataset.n).join("")).join(",");
+    const sig = hintKindNow + key + "|" + boardSig();
     if (!progress || sig === lastHint) return;
     lastHint = sig;
     hintsUsed++;
@@ -76,33 +77,9 @@
   let solution = null;
   const regCancel = document.getElementById("reg-cancel");
   function solveGivens(g) {
-    const a = [...g].map(Number), row = new Array(9).fill(0), col = new Array(9).fill(0), box = new Array(9).fill(0);
-    const bx = (i) => Math.floor(i / 27) * 3 + Math.floor((i % 9) / 3);
-    for (let i = 0; i < 81; i++) if (a[i]) {
-      const b = 1 << a[i], r = Math.floor(i / 9), c = i % 9;
-      if ((row[r] | col[c] | box[bx(i)]) & b) return { n: 0 };
-      row[r] |= b; col[c] |= b; box[bx(i)] |= b;
-    }
-    let n = 0, first = null;
-    (function rec() {
-      if (n > 1) return;
-      let best = -1, bm = 0, bc = 10;
-      for (let i = 0; i < 81; i++) if (!a[i]) {
-        const m = 0x3fe & ~(row[Math.floor(i / 9)] | col[i % 9] | box[bx(i)]);
-        let k = 0; for (let x = m; x; x &= x - 1) k++;
-        if (k < bc) { bc = k; best = i; bm = m; if (k <= 1) break; }
-      }
-      if (best < 0) { n++; if (!first) first = a.join(""); return; }
-      const r = Math.floor(best / 9), c = best % 9, q = bx(best);
-      for (let d = 1; d <= 9; d++) if (bm & (1 << d)) {
-        const b = 1 << d;
-        a[best] = d; row[r] |= b; col[c] |= b; box[q] |= b;
-        rec();
-        a[best] = 0; row[r] &= ~b; col[c] &= ~b; box[q] &= ~b;
-        if (n > 1) return;
-      }
-    })();
-    return { n, sol: first };
+    const out = {};
+    const n = engine().count([...g].map(Number), 2, out);
+    return { n, sol: n ? out.sol : null };
   }
   // 答え合わせ: 確定候補を正解と比べ、違うマスを赤い背景で示す（盤を変えると消える）
   document.getElementById("check").addEventListener("click", () => {
@@ -129,7 +106,7 @@
     document.getElementById("ans-confirm").hidden = true;
     document.getElementById("auto-confirm").hidden = true;
     document.getElementById("hint-gate").hidden = true;
-    solution = solveGivens([...board.querySelectorAll(".cell")].sort((a, b) => (a.dataset.row * 9 + +a.dataset.col) - (b.dataset.row * 9 + +b.dataset.col)).map((c) => (c.classList.contains("given") && c.dataset.value) || "0").join(""));
+    solution = solveGivens(cellsRC().map((c) => (c.classList.contains("given") && c.dataset.value) || "0").join(""));
     document.getElementById("trial").hidden = true;
     clearUndo();
     undoBtn.hidden = true;

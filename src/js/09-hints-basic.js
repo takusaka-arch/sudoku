@@ -9,11 +9,7 @@
     if (board.dataset.mode !== "solve") return;
     markConflicts();
     const cells = [...board.querySelectorAll(".cell")];
-    const val = (o) => o.dataset.value || (o.classList.contains("tent") ? o.querySelector(".big").textContent : "");
-    const peers = (a, b) => a.dataset.row === b.dataset.row || a.dataset.col === b.dataset.col
-      || (Math.floor(a.dataset.row / 3) === Math.floor(b.dataset.row / 3) && Math.floor(a.dataset.col / 3) === Math.floor(b.dataset.col / 3));
-    const can = (o, n) => !val(o) && !o.querySelector(`.cand[data-n="${n}"]`).classList.contains("off")
-      && !cells.some((x) => x !== o && val(x) === n && peers(x, o));
+    const val = cellVal, can = (o, n) => canPut(cells, o, n);
     const digits = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
     const units = [];
     for (let i = 0; i < 9; i++) units.push((o) => +o.dataset.row === i);
@@ -30,6 +26,8 @@
         if (chosen.length === k) {
           const where = [...new Set(chosen.flatMap((d) => spots[d]))];
           if (where.length !== k) return;
+          // 消せる候補（その2マスのほかの数字）があるものだけ（計算エンジンの「2つの数字のペア」と同じ決まり）
+          if (!where.some((o) => digits.some((d) => !chosen.includes(d) && can(o, d)))) return;
           // 行とブロックで同じ組が見つかったときは1つにまとめる
           const key = chosen.join("") + where.map((o) => cells.indexOf(o)).sort((x, y) => x - y).join(",");
           if (seen.has(key)) return;
@@ -49,6 +47,7 @@
           const where = [a.o, b.o];
           const gone = inUnit.filter((o) => !where.includes(o)).flatMap((o) => a.ds.filter((d) => can(o, d)).map((d) => o.querySelector(`.cand[data-n="${d}"]`)));
           const key = "N" + a.ds.join("") + where.map((o) => cells.indexOf(o)).sort((x, y) => x - y).join(",");
+          if (!gone.length) continue; // 消せる候補があるものだけ
           if (seen.has(key.slice(1))) continue; // 隠れペアとしても見つかっているときは、そちらだけ出す
           const old = found.find((f) => f.key === key);
           if (old) { old.gone.push(...gone); continue; }
@@ -61,8 +60,8 @@
       workMsg.textContent = "ヒント：隠れペアもネイキッドペアも、今はありません。";
       return;
     }
-    // その組で新しく消せる候補があるときだけ、ヒントを使った回数に数える
-    countHint(found.some((p) => (p.gone || []).length || (!p.naked && p.where.some((o) => digits.some((d) => !p.ds.includes(d) && can(o, d))))));
+    // 示す組はどれも消せる候補があるので、ヒントを使った回数に数える
+    countHint();
     found.forEach((p, i) => {
       const color = PAIR_COLORS[i % PAIR_COLORS.length];
       for (const o of p.where) for (const d of p.ds) {
@@ -104,11 +103,7 @@
     if (board.dataset.mode !== "solve") return;
     markConflicts();
     const cells = [...board.querySelectorAll(".cell")];
-    const val = (o) => o.dataset.value || (o.classList.contains("tent") ? o.querySelector(".big").textContent : "");
-    const peers = (a, b) => a.dataset.row === b.dataset.row || a.dataset.col === b.dataset.col
-      || (Math.floor(a.dataset.row / 3) === Math.floor(b.dataset.row / 3) && Math.floor(a.dataset.col / 3) === Math.floor(b.dataset.col / 3));
-    const can = (o, n) => !val(o) && !o.querySelector(`.cand[data-n="${n}"]`).classList.contains("off")
-      && !cells.some((x) => x !== o && val(x) === n && peers(x, o));
+    const val = cellVal, can = (o, n) => canPut(cells, o, n);
     const box = (o) => Math.floor(o.dataset.row / 3) * 3 + Math.floor(o.dataset.col / 3);
     const DIGITS = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
     // found: [{ d: 数字, spots: 色を付けるマス, gone: 消せる候補のマス }]

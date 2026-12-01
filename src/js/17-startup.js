@@ -126,6 +126,12 @@
     });
     document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !styleBox.hidden) closeStyleBox(); });
     const setLimit = document.getElementById("set-hintlimit");
+    for (let lv = 1; lv <= MAX_LV; lv++) {
+      const o = document.createElement("option");
+      o.value = String(lv);
+      o.textContent = `レベル${lv}（${lv <= 3 ? "★".repeat(lv) : `★${lv}つ`}）まで`;
+      setLimit.appendChild(o);
+    }
     const drawPlaySet = () => {
       setLimit.value = String(hintLimit());
     };
@@ -223,7 +229,7 @@
     "undo": "1つ前の操作に戻します（Ctrl+Z、Macは⌘Zでも戻れます）",
     "hint": "次に使える解き方を教えます。★の数がレベルです",
     "check": "確定したマスが正解かどうかを調べます",
-    "view": "未確定のマスを空白にする・候補を表示する・正解を表示する、を切り替えます",
+    "view": "未確定のマスを空白にする・候補を表示する・正解を表示する、を切り替えます。「正解への道筋」で解き方を1ページずつ見られます",
     "save-progress": "今の状態を保存します。あとで「保存した状態に戻す」で戻れます",
     "snap-open": "保存した状態を選んで、その時点に戻ります",
     "replay": "確定候補を入れた順に、盤の上で再生します（数字だけ・候補も表示・動画に保存）", "clear-replay": "確定候補を入れた順に、盤の上で再生します", "clear-video": "再生の様子を動画ファイルにします",
