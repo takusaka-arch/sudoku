@@ -96,11 +96,12 @@
       }
     }
     if (!found.length) return noHint(`${KNUM[k]}の数字の組`);
+    const more = capGroups(found);
     const nh = found.filter((f) => f.hidden).length, nn = found.length - nh;
     const parts = [];
     if (nh) parts.push(`隠れた${KNUM[k]}の組（${nh}組）：同じ色の${k}つの数字は、その行・列・ブロックで色の付いた${k}マスにしか入りません。その${k}マスのほかの候補（赤い枠）は消せます。`);
     if (nn) parts.push(`ネイキッド${KNUM[k]}の組（${nn}組）：同じ色の${k}マスには、色の付いた${k}つの数字しか入りません。同じ行・列・ブロックのほかのマスにある同じ数字（赤い枠）は消せます。`);
-    paintHint(st, found, found.flatMap((f) => f.gone), parts.join("　"));
+    paintHint(st, found, found.flatMap((f) => f.gone), parts.join("　") + more);
   }
 
   // ソードフィッシュ：ある数字が、3つの行でどれも同じ3列（の中）にしか入らない → その3列のほかの行の同じ数字は消せる（行と列を入れ替えても同じ）
@@ -132,8 +133,9 @@
       }
     }
     if (!found.length) return noHint("ソードフィッシュ");
+    const more = capGroups(found);
     const ds = [...new Set(found.map((x) => `「${x.d}」`))].join("");
-    paintHint(st, found, found.flatMap((f) => f.gone), `同じ色の${ds}がソードフィッシュです（${found.length}組）。3つの行（または列）で、その数字は色の付いた3列（または3行）の中にしか入りません。なので、その3列（3行）のほかのマスにある同じ数字（赤い枠）は消せます。`);
+    paintHint(st, found, found.flatMap((f) => f.gone), `同じ色の${ds}がソードフィッシュです（${found.length}組）。3つの行（または列）で、その数字は色の付いた3列（または3行）の中にしか入りません。なので、その3列（3行）のほかのマスにある同じ数字（赤い枠）は消せます。` + more);
   }
 
   // スカイスクレイパー：ある数字が2か所にしか入らない行が2本あり、片方の端が同じ列にそろう → もう片方の端どうしの両方から見えるマスの同じ数字は消せる
@@ -160,8 +162,9 @@
       }
     }
     if (!found.length) return noHint("スカイスクレイパー");
+    const more = capGroups(found);
     const ds = [...new Set(found.map((x) => `「${x.d}」`))].join("");
-    paintHint(st, found, found.flatMap((f) => f.gone), `同じ色の4マスの${ds}がスカイスクレイパーです（${found.length}組）。2つの行（または列）で、その数字は2か所にしか入らず、片方の端が同じ列（行）にそろっています。そろっていない側の2マスのどちらかには必ずその数字が入るので、その両方から見えるマスの同じ数字（赤い枠）は消せます。`);
+    paintHint(st, found, found.flatMap((f) => f.gone), `同じ色の4マスの${ds}がスカイスクレイパーです（${found.length}組）。2つの行（または列）で、その数字は2か所にしか入らず、片方の端が同じ列（行）にそろっています。そろっていない側の2マスのどちらかには必ずその数字が入るので、その両方から見えるマスの同じ数字（赤い枠）は消せます。` + more);
   }
 
   // シンプルカラーリング：ある数字が2か所にしか入らない行・列・ブロックをたどって、交互に2色で塗る。どちらか一方の色が正解
@@ -195,7 +198,7 @@
             `「${d}」のシンプルカラーリングです。「${d}」が2か所にしか入らない行・列・ブロックをたどって、交互に2色で塗りました（どちらか一方の色が正解）。${names[k]}のマスどうしが同じ行・列・ブロックにあるので、${names[k]}は正解ではありません。${names[k]}の「${d}」（赤い枠）は消せます。`);
         }
         // 両方の色から見えるマス
-        const gone = [...Array(81).keys()].filter((i) => has(i) && color[i] < 0 && side[0].some((a) => sees(a, i)) && side[1].some((b) => sees(b, i))).map((i) => [i, d]);
+        const gone = [...Array(81).keys()].filter((i) => has(i) && !comp.includes(i) && side[0].some((a) => sees(a, i)) && side[1].some((b) => sees(b, i))).map((i) => [i, d]);
         if (gone.length) return paintHint(st, marks, gone,
           `「${d}」のシンプルカラーリングです。「${d}」が2か所にしか入らない行・列・ブロックをたどって、交互に2色で塗りました。どちらか一方の色が必ず正解なので、両方の色から見えるマスの「${d}」（赤い枠）は消せます。`);
       }
@@ -517,6 +520,7 @@
       return;
     }
     countHint();
+    const more = capGroups(found);
     found.forEach((x, i) => {
       const color = PAIR_COLORS[i % PAIR_COLORS.length];
       for (const o of x.corners) {
@@ -529,7 +533,7 @@
     });
     renderPad();
     const ds = [...new Set(found.map((x) => `「${x.d}」`))].join("");
-    workMsg.textContent = `ヒント：同じ色の4マスの${ds}がXウイングです（${found.length}組）。長方形の角の2行（または2列）で、その数字は角のマスにしか入らないので、赤い枠の同じ数字は消せます。`;
+    workMsg.textContent = `ヒント：同じ色の4マスの${ds}がXウイングです（${found.length}組）。長方形の角の2行（または2列）で、その数字は角のマスにしか入らないので、赤い枠の同じ数字は消せます。` + more;
   }
   function runHint(full) {
     if (board.dataset.mode !== "solve") return;

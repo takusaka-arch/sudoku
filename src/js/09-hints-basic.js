@@ -4,6 +4,13 @@
   // 青い候補かどうかは関係なく、入れられる数字（消した候補・確定済みの数字を除く）で調べる
   const PAIR_COLORS = ["#2f7de1", "#e07b00", "#2e9d4f", "#d6408f", "#0f9a92", "#8a5cd1", "#b8860b", "#c0392b"];
   // （3つ・4つの組は 10-hints-advanced.js の showSubsets）
+  // 見つかった組が多すぎるときは、はじめの MAX_GROUPS 組だけを残す。返すのは、減らしたときにメッセージの最後に付ける一文
+  function capGroups(found) {
+    const all = found.length;
+    if (all <= MAX_GROUPS) return "";
+    found.splice(MAX_GROUPS);
+    return `（全部で${all}組ありますが、見やすいように${MAX_GROUPS}組だけ色を付けました。）`;
+  }
   function showPairs() {
     const k = 2;
     if (board.dataset.mode !== "solve") return;
@@ -62,6 +69,7 @@
     }
     // 示す組はどれも消せる候補があるので、ヒントを使った回数に数える
     countHint();
+    const more = capGroups(found);
     found.forEach((p, i) => {
       const color = PAIR_COLORS[i % PAIR_COLORS.length];
       for (const o of p.where) for (const d of p.ds) {
@@ -79,10 +87,10 @@
       const parts = [];
       if (nh) parts.push(`隠れペア（${nh}組）：同じ色の2つの数字は、その行・列・ブロックで色の付いた2マスにしか入りません。その2マスのほかの候補は消せます。`);
       if (nn) parts.push(`ネイキッドペア（${nn}組）：同じ色の2マスには、その2つの数字しか入りません。同じ行・列・ブロックのほかのマスにある同じ数字（赤い枠）は消せます。`);
-      workMsg.textContent = "ヒント：" + parts.join("　");
+      workMsg.textContent = "ヒント：" + parts.join("　") + more;
       return;
     }
-    workMsg.textContent = `ヒント：同じ色の2つの数字（${found.length}組）は、その行・列・ブロックで、色の付いた2マスにしか入りません。その2マスのほかの候補は消せます。`;
+    workMsg.textContent = `ヒント：同じ色の2つの数字（${found.length}組）は、その行・列・ブロックで、色の付いた2マスにしか入りません。その2マスのほかの候補は消せます。` + more;
   }
   // ブロックと行・列の関係を使うヒント（2種類）。見つけ方だけが違い、表示のしかたは同じ
   // ・ポインティング（レベル2）: ブロックの中で、ある数字が1つの行（列）にしか入らない
@@ -141,6 +149,7 @@
       return;
     }
     countHint();
+    const more = capGroups(found);
     found.forEach((x, i) => {
       const color = PAIR_COLORS[i % PAIR_COLORS.length];
       for (const o of x.spots) {
@@ -152,6 +161,6 @@
       for (const o of x.gone) o.querySelector(`.cand[data-n="${x.d}"]`).classList.add("hint");
     });
     renderPad();
-    workMsg.textContent = `ヒント：${name}（${found.length}組）：${why}`;
+    workMsg.textContent = `ヒント：${name}（${found.length}組）：${why}` + more;
   }
 
