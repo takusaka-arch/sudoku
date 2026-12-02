@@ -167,7 +167,7 @@
       vnote.textContent = "動画を見るには、インターネットにつながっている必要があります。";
       vnote.hidden = navigator.onLine !== false;
       box.appendChild(vnote);
-      for (const [src, name] of [["guide/guide-1.mp4", "第1編　問題作成編"], ["guide/guide-2.mp4", "第2編　問題挑戦編"], ["guide/guide-3.mp4", "第3編　便利な使い方"]]) {
+      for (const [src, name] of [["guide/guide-0.mp4", "はじめに"], ["guide/guide-1.mp4", "第1編　問題作成編"], ["guide/guide-2.mp4", "第2編　問題挑戦編"], ["guide/guide-3.mp4", "第3編　便利な使い方"]]) {
         const h = document.createElement("p");
         h.className = "tut-video-h";
         h.textContent = name;
