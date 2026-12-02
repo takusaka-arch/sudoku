@@ -167,19 +167,76 @@
       vnote.textContent = "動画を見るには、インターネットにつながっている必要があります。";
       vnote.hidden = navigator.onLine !== false;
       box.appendChild(vnote);
-      for (const [src, name] of [["guide/guide-0.mp4", "はじめに"], ["guide/guide-1.mp4", "第1編　問題作成編"], ["guide/guide-2.mp4", "第2編　問題挑戦編"], ["guide/guide-3.mp4", "第3編　便利な使い方"]]) {
+      const videoList = [["guide/guide-0.mp4", "はじめに"], ["guide/guide-1.mp4", "第1編　問題作成編"], ["guide/guide-2.mp4", "第2編　問題挑戦編"], ["guide/guide-3.mp4", "第3編　便利な使い方"]];
+      const players = [];
+      videoList.forEach(([src, name], vi) => {
         const h = document.createElement("p");
         h.className = "tut-video-h";
         h.textContent = name;
+        const wrap = document.createElement("div");
+        wrap.className = "tut-player";
         const v = document.createElement("video");
         v.className = "tut-video";
         v.src = src;
-        v.controls = true;
-        v.preload = "none";
+        v.preload = "metadata";
         v.playsInline = true;
         v.addEventListener("error", () => { vnote.hidden = false; });
-        box.append(h, v);
-      }
+        // 自前のコントロール（標準のものは白い動画の上で見づらいので、黒いバーに白いボタンで作る）
+        const bar = document.createElement("div");
+        bar.className = "tv-bar";
+        const mkBtn = (label, aria) => {
+          const b = document.createElement("button");
+          b.type = "button"; b.className = "tv-btn"; b.textContent = label; b.setAttribute("aria-label", aria);
+          return b;
+        };
+        const bPlay = mkBtn("▶", "再生・一時停止");
+        const bBack = mkBtn("10秒戻る", "10秒戻る");
+        const bFwd = mkBtn("10秒進む", "10秒進む");
+        const seek = document.createElement("input");
+        seek.type = "range"; seek.className = "tv-seek"; seek.min = "0"; seek.max = "1000"; seek.value = "0";
+        seek.setAttribute("aria-label", "再生位置");
+        const time = document.createElement("span");
+        time.className = "tv-time"; time.textContent = "0:00 / 0:00";
+        bar.append(bPlay, bBack, bFwd, seek, time);
+        // 再生が終わったときに出すパネル
+        const end = document.createElement("div");
+        end.className = "tv-end"; end.hidden = true;
+        const bAgain = mkBtn("もう一度この動画を再生する", "もう一度この動画を再生する");
+        bAgain.className = "tv-end-btn";
+        end.append(bAgain);
+        let bNext = null;
+        if (vi < videoList.length - 1) {
+          bNext = mkBtn("次の動画を再生する", "次の動画を再生する");
+          bNext.className = "tv-end-btn";
+          end.append(bNext);
+        }
+        wrap.append(v, bar, end);
+        box.append(h, wrap);
+        players.push({ v, wrap });
+        const fmt = (s) => { s = Math.max(0, Math.floor(s || 0)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
+        const sync = () => { bPlay.textContent = (v.paused || v.ended) ? "▶" : "⏸"; };
+        const play = () => { end.hidden = true; v.play(); };
+        bPlay.addEventListener("click", () => { if (v.paused || v.ended) play(); else v.pause(); });
+        v.addEventListener("click", () => { if (v.paused || v.ended) play(); else v.pause(); });
+        bBack.addEventListener("click", () => { v.currentTime = Math.max(0, v.currentTime - 10); });
+        bFwd.addEventListener("click", () => { if (v.duration) v.currentTime = Math.min(v.duration, v.currentTime + 10); });
+        v.addEventListener("loadedmetadata", () => { time.textContent = "0:00 / " + fmt(v.duration); });
+        v.addEventListener("timeupdate", () => {
+          if (v.duration) seek.value = String(Math.round(v.currentTime / v.duration * 1000));
+          time.textContent = fmt(v.currentTime) + " / " + fmt(v.duration);
+        });
+        seek.addEventListener("input", () => { if (v.duration) v.currentTime = Number(seek.value) / 1000 * v.duration; });
+        v.addEventListener("play", sync);
+        v.addEventListener("pause", sync);
+        v.addEventListener("ended", () => { sync(); end.hidden = false; });
+        bAgain.addEventListener("click", () => { end.hidden = true; v.currentTime = 0; v.play(); });
+        if (bNext) bNext.addEventListener("click", () => {
+          end.hidden = true; v.pause();
+          const nx = players[vi + 1];
+          nx.wrap.scrollIntoView({ behavior: "smooth", block: "center" });
+          nx.v.play();
+        });
+      });
       tutDemo.appendChild(box);
     }
     if (st.toAdv) {

@@ -455,6 +455,16 @@ button#done:focus-visible, button#edit:focus-visible, button#reset:focus-visible
 .tut-video-h:first-child, .tut-video-note + .tut-video-h { margin-top: 0; }
 .tut-video-note { margin: 0 0 6px; font-size: 0.85rem; color: var(--error); }
 .tut-video { width: 100%; max-height: 62vh; object-fit: contain; border-radius: 8px; background: #000; }
+.tut-player { position: relative; width: 100%; }
+.tut-player .tut-video { display: block; border-radius: 8px 8px 0 0; }
+.tv-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; background: rgba(18, 18, 18, 0.94); padding: 7px 8px; border-radius: 0 0 8px 8px; }
+.tv-btn { background: #3a3a3a; color: #fff; border: 1px solid #6a6a6a; border-radius: 6px; font-size: 0.82rem; padding: 7px 8px; min-width: 42px; cursor: pointer; white-space: nowrap; }
+.tv-btn:active { background: #5a5a5a; }
+.tv-seek { flex: 1 1 110px; min-width: 50px; accent-color: #ffb340; }
+.tv-time { color: #fff; font-size: 0.8rem; white-space: nowrap; font-variant-numeric: tabular-nums; margin-left: auto; }
+.tv-end { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.62); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; border-radius: 8px; z-index: 3; }
+.tv-end[hidden] { display: none; }
+.tv-end-btn { background: #fff; color: #111; border: none; border-radius: 8px; font-size: 1rem; font-weight: 700; padding: 13px 20px; min-width: 72%; cursor: pointer; white-space: normal; }
 .tut-feat { display: grid; gap: 6px; width: 100%; text-align: left; }
 @media (min-width: 560px) { .tut-feat { grid-template-columns: 1fr 1fr; } }
 .tut-feat-g { border: 1.5px solid var(--line-cell); border-radius: 6px; padding: 6px 10px; background: var(--paper); }
