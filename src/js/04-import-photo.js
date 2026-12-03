@@ -805,6 +805,7 @@
           const before = top(j.probs);
           const after = top(finalProbs);
           result[j.r * 9 + j.c] = String(after.d1 + 1);
+          j.final = finalProbs;
           const unsureNow = after.b1 < 0.9 || after.b1 - after.b2 < 0.3;
           if (unsureNow) unsure.push(j);
           else if (before.b1 < 0.9 || before.b1 - before.b2 < 0.3) rescued++;
@@ -812,6 +813,13 @@
         lastRescued = rescued;
       }
       const miss = 0;
+      // 自信のないマスは、2番目以降の読み方も試して、唯一解になる読み方を探す
+      let fixed = null;
+      if (unsure.length) {
+        photoStatus.textContent = "唯一解になる読み方を探しています…";
+        await new Promise((r) => setTimeout(r, 30));
+        fixed = findUniqueReading(result, unsure);
+      }
       if (board.dataset.mode !== "register") return;
       clearBoard();
       let n = 0;
@@ -824,6 +832,16 @@
         n++;
       });
       for (const j of unsure) cellAt(j.r, j.c).classList.add("ocr-unsure");
+      // 唯一解になる読み方が見つかったら黙って直す（？の枠は残す。「戻る」で元の読みに戻せる）
+      if (fixed && fixed.length) {
+        undoStack.push(snapshot());
+        undoBtn.disabled = false;
+        for (const f of fixed) {
+          const c = cellAt(f.r, f.c);
+          c.dataset.value = f.to;
+          c.querySelector(".big").textContent = f.to;
+        }
+      }
       markConflicts();
       const writerProfile = writerActiveProfile();
       photoStatus.textContent = `${n} マスを読み取りました` + (miss ? `（読めなかったマスが ${miss} か所あります）` : "") + "。"
@@ -839,6 +857,46 @@
       photoBox.classList.remove("busy");
     }
   });
+
+  // 自信のないマスの読み方の組み合わせを、確からしい順に唯一解チェックにかける。
+  // 今の読みで唯一解なら []、唯一解になる組み合わせがあればその直し方 [{r,c,from,to}]、無ければ null
+  function findUniqueReading(result, unsure) {
+    const base = result.map(Number);
+    const eng = engine();
+    if (eng.count(base, 2) === 1) return [];
+    const MAX_COMBOS = 2000, MAX_MS = 1500;
+    // マスごとの候補：確からしさ5%以上を上位3つまで（1番目は必ず入る）
+    let cells = unsure.map((j) => {
+      const ps = j.final || j.probs;
+      const opts = [...Array(9).keys()].sort((x, y) => ps[y] - ps[x]).slice(0, 3)
+        .filter((k, i) => i === 0 || ps[k] >= 0.05).map((k) => ({ d: k + 1, lp: Math.log(Math.max(ps[k], 1e-9)) }));
+      return { i: j.r * 9 + j.c, opts };
+    }).filter((x) => x.opts.length > 1);
+    if (!cells.length) return null;
+    // 組み合わせが多すぎるときは、いちばん確からしさの低い候補から外していく
+    const total = () => cells.reduce((m, x) => m * x.opts.length, 1);
+    while (total() > MAX_COMBOS) {
+      let w = null;
+      for (const x of cells) if (x.opts.length > 1 && (!w || x.opts[x.opts.length - 1].lp < w.opts[w.opts.length - 1].lp)) w = x;
+      w.opts.pop();
+    }
+    cells = cells.filter((x) => x.opts.length > 1);
+    if (!cells.length) return null;
+    let combos = [{ pick: [], lp: 0 }];
+    for (const x of cells) combos = combos.flatMap((c) => x.opts.map((o, k) => ({ pick: [...c.pick, k], lp: c.lp + o.lp })));
+    combos.sort((a, b) => b.lp - a.lp);
+    const t0 = performance.now();
+    for (const c of combos) {
+      if (performance.now() - t0 > MAX_MS) break;
+      if (c.pick.every((k) => k === 0)) continue;
+      const g = base.slice();
+      cells.forEach((x, n) => { g[x.i] = x.opts[c.pick[n]].d; });
+      if (eng.count(g, 2) !== 1) continue;
+      return cells.filter((x) => g[x.i] !== base[x.i])
+        .map((x) => ({ r: Math.floor(x.i / 9), c: x.i % 9, from: String(base[x.i]), to: String(g[x.i]) }));
+    }
+    return null;
+  }
 
   function showRegister() {
     setPauseLock(false);
