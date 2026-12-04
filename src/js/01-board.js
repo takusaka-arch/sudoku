@@ -215,6 +215,7 @@
     board.querySelectorAll(".cell").forEach((c) => {
       c.className = "cell";
       delete c.dataset.value;
+      delete c._auto;
       const big = c.querySelector(".big");
       big.textContent = "";
       big.tabIndex = 0;

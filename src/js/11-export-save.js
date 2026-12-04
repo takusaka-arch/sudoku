@@ -220,16 +220,17 @@
   // 回答途中の状態（問題・候補・確定候補・経過時間）
   function progressObj() {
     let givens = "", sure = "";
-    const picks = [], offs = [];
+    const picks = [], offs = [], autoErased = [];
     for (let r = 0; r < 9; r++) for (let c = 0; c < 9; c++) {
       const cell = cellAt(r, c);
       givens += cell.dataset.value || "0";
       picks.push([...cell.querySelectorAll(".cand.pick")].map((s) => s.dataset.n).sort().join(""));
       sure += cell.querySelector(".cand.sure")?.dataset.n || "0";
       offs.push([...cell.querySelectorAll(".cand.off")].map((s) => s.dataset.n).sort().join(""));
+      autoErased.push(cell._auto?.length && cell.classList.contains("tent") ? cell._auto : null);
     }
     const ms = elapsed + (startedAt ? Date.now() - startedAt : 0);
-    return { app: "sudoku-board", kind: "progress", version: 1, name: currentName, givens, picks, sure, off: offs, elapsed: ms, hints: hintsUsed, hintPts, order: sureOrder.map((o) => (o ? o.seq : 0)), saved: new Date().toISOString() };
+    return { app: "sudoku-board", kind: "progress", version: 1, name: currentName, givens, picks, sure, off: offs, ...(autoErased.some(Boolean) ? { autoErased } : {}), elapsed: ms, hints: hintsUsed, hintPts, order: sureOrder.map((o) => (o ? o.seq : 0)), saved: new Date().toISOString() };
   }
   // 解いている途中は端末に自動保存し、画面ロックやアプリの終了のあとも続きから再開できるようにする
   const CUR_KEY = "sudoku-current";
@@ -243,6 +244,9 @@
         // assume.snap は盤の DOM の並び（ブロック順）なので、保存の形（行順 i = 行*9+列）に並べ直す
         const snap = snapRowOrder(assume.snap);
         o.picks = snap.map((s) => s.pick); o.sure = snap.map((s) => s.sure || "0").join(""); o.off = snap.map((s) => s.off);
+        const autoErased = snap.map((s) => s.autoErased || null);
+        if (autoErased.some(Boolean)) o.autoErased = autoErased;
+        else delete o.autoErased;
         // 解いた順番も、仮定のあとに確定したマスを除く（再生に仮定中の手が混ざらないように）
         o.order = o.order.map((q, i) => (snap[i].sure ? q : 0));
       }
@@ -306,6 +310,7 @@
         cand.classList.add("pick", "sure");
         cell.querySelector(".big").textContent = s;
         cell.classList.add("tent");
+        cell._auto = readAutoErased(cell, Array.isArray(obj.autoErased) ? obj.autoErased[i] : undefined);
       }
     });
     // 確定した順番を戻す
