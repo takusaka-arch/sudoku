@@ -69,9 +69,16 @@
     autoConfirm.hidden = true;
     autoPending = null;
   }
+  function autoRestoreBlocker(cand) {
+    const cell = cand.closest(".cell"), num = cand.dataset.n;
+    return [...board.querySelectorAll(".cell.tent")].find((other) =>
+      other !== cell && sameUnit(cell, other) && other.querySelector(".big").textContent === num);
+  }
   function askAutoRestore(list) {
     autoPending = list;
-    document.getElementById("auto-confirm-msg").textContent = `確定をやめた「${list[0].s.dataset.n}」について、自動で消した候補（${list.length}個）を戻しますか？`;
+    const overlap = list.some(({ s }) => autoRestoreBlocker(s));
+    document.getElementById("auto-confirm-msg").textContent = `確定をやめた「${list[0].s.dataset.n}」について、自動で消した候補（${list.length}個）を戻しますか？`
+      + (overlap ? " ほかの確定候補で消えているものは、その確定候補を外すまで表示しません。" : "");
     autoConfirm.hidden = false;
   }
   document.getElementById("auto-no").addEventListener("click", dismissAutoRestore);
@@ -91,6 +98,15 @@
       const o = e.s.closest(".cell");
       // まだ消えていて、そのマスが確定していないものだけ、確定する前の状態（候補の青も含めて）に戻す
       if (!e.s.classList.contains("off") || o.dataset.value || o.classList.contains("tent")) continue;
+      const blocker = autoRestoreBlocker(e.s);
+      if (blocker) {
+        // まだ消す理由がある。残っている確定候補に履歴を引き継ぎ、最後に外すときに戻せるようにする。
+        const i = +o.dataset.row * 9 + +o.dataset.col;
+        const history = blocker._auto || [];
+        // 変更前の配列を参照している「1手戻す」の状態を壊さない。
+        if (!history.some((entry) => entry.i === i)) blocker._auto = [...history, { i, pick: e.pick }];
+        continue;
+      }
       e.s.classList.remove("off");
       if (e.pick) e.s.classList.add("pick");
     }

@@ -100,10 +100,44 @@ async function checkRestore(page, fromFile) {
   console.log(`合格: ${fromFile ? '回答中ファイル' : '自動保存'}から再開しても、自動で消した候補だけを戻せる`);
 }
 
+// 1行3列と3行5列の4は、どちらも1行4列の4を候補から外す。
+async function checkOverlap(page, first, last, reload) {
+  await prepareAutoErase(page);
+  await press(page, digit(22), 2);
+  await hasClass(page, cell(22), 'tent', true);
+  async function release(i) {
+    await press(page, `${cell(i)} .big`, 2);
+    await page.locator('#auto-confirm').waitFor();
+    await page.click('#auto-yes');
+  }
+  await release(first);
+  assert.equal(await page.locator(digit(3)).evaluate(e => e.classList.contains('off')), true,
+    'もう一方の確定候補が残っている間は候補を再表示しない');
+  await hasClass(page, cell(last), 'tent', true);
+  if (reload) {
+    // 確定候補を外した後で閉じても、引き継いだ復元履歴が残る。
+    await page.waitForFunction(() => {
+      const saved = JSON.parse(localStorage.getItem('sudoku-current'));
+      return saved?.sure[2] === '0' && saved.autoErased?.[22]?.some(({ i, pick }) => i === 3 && pick);
+    });
+    await visit(page);
+    await mode(page, 'paused');
+    await page.click('#pause');
+    await hasClass(page, digit(3), 'off', true);
+    await hasClass(page, cell(last), 'tent', true);
+  }
+  await release(last);
+  await hasClass(page, digit(3), 'off', false);
+  await hasClass(page, digit(3), 'pick', true);
+  await hasClass(page, digit(5), 'off', true);
+  console.log(`合格: 確定候補の重なり（${first === 2 ? '先に確定した方から解除' : '後に確定した方から解除'}${reload ? '、途中で再起動' : ''}）`);
+}
+
 (async () => {
   const browser = await chromium.launch();
   try {
-    for (const check of [checkReset, p => checkRestore(p, false), p => checkRestore(p, true)]) {
+    for (const check of [checkReset, p => checkRestore(p, false), p => checkRestore(p, true),
+      p => checkOverlap(p, 2, 22, true), p => checkOverlap(p, 22, 2, false)]) {
       const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
       await context.addInitScript(() => {
         localStorage.setItem('sudoku-tutorial-hide', '1');
