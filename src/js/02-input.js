@@ -105,17 +105,34 @@
   const HINTLIMIT_KEY = "sudoku-hintlimit";
   const hintLimit = () => { try { return Math.max(0, Math.min(MAX_LV, +localStorage.getItem(HINTLIMIT_KEY) || 0)); } catch (e) { return 0; } };
   const autoErase = () => { try { return localStorage.getItem(AUTOERASE_KEY) === "1"; } catch (e) { return false; } };
+  // 自動で消した候補の履歴は、保存できる行順の位置と青い候補だったかどうかで持つ。
+  function readAutoErased(cell, data) {
+    if (!Array.isArray(data)) return undefined;
+    const seen = new Set(), out = [];
+    for (const e of data.slice(0, 81)) {
+      const i = e?.i;
+      if (!Number.isInteger(i) || i < 0 || i >= 81 || seen.has(i)) continue;
+      const other = cellAt(Math.floor(i / 9), i % 9);
+      if (other === cell || !sameUnit(cell, other)) continue;
+      seen.add(i);
+      out.push({ i, pick: e.pick === true });
+    }
+    return out.length ? out : undefined;
+  }
   function toggleSure(cell, target) {
     if (board.dataset.mode !== "solve" || cell.classList.contains("fixed")) return;
     if (cell.classList.contains("tent")) {
       // 大きな確定候補をダブルクリック: 元の3x3の候補表示に戻す
+      const num = cellVal(cell);
       cell.querySelectorAll(".cand.sure").forEach((o) => o.classList.remove("sure"));
       cell.classList.remove("tent", "tent-bad");
       cell.querySelector(".big").textContent = "";
       // 確定したときに自動で消した候補があれば、戻すかどうかを確認する
-      const all = cell._auto || [], auto = all.filter((e) => e.s.classList.contains("off"));
-      cell._auto = null;
-      if (auto.length) askAutoRestore(cell, auto, all);
+      const auto = (cell._auto || []).map(({ i, pick }) => ({
+        s: cellAt(Math.floor(i / 9), i % 9).querySelector(`.cand[data-n="${num}"]`), pick,
+      })).filter(({ s }) => s?.classList.contains("off"));
+      delete cell._auto;
+      if (auto.length) askAutoRestore(auto);
     } else if (target.classList.contains("pick")) {
       target.classList.add("sure");
       cell.querySelector(".big").textContent = target.dataset.n;
@@ -128,7 +145,7 @@
           if (o === cell || o.classList.contains("fixed") || o.classList.contains("tent")) return;
           if (+o.dataset.row !== r && +o.dataset.col !== c && !(Math.floor(o.dataset.row / 3) === Math.floor(r / 3) && Math.floor(o.dataset.col / 3) === Math.floor(c / 3))) return;
           const s = o.querySelector(`.cand[data-n="${num}"]`);
-          if (!s.classList.contains("off")) cell._auto.push({ s, pick: s.classList.contains("pick") });
+          if (!s.classList.contains("off")) cell._auto.push({ i: +o.dataset.row * 9 + +o.dataset.col, pick: s.classList.contains("pick") });
           s.classList.remove("pick", "bad"); s.classList.add("off");
         });
       }

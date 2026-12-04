@@ -12,9 +12,11 @@
       pick: [...c.querySelectorAll(".cand.pick")].map((x) => x.dataset.n).join(""),
       sure: c.querySelector(".cand.sure")?.dataset.n || "",
       off: [...c.querySelectorAll(".cand.off")].map((x) => x.dataset.n).join(""),
+      autoErased: c._auto?.length ? c._auto : undefined,
     }));
   }
   function restore(snap) {
+    dismissAutoRestore();
     [...board.querySelectorAll(".cell")].forEach((c, i) => {
       const st = snap[i];
       c.querySelectorAll(".cand").forEach((x) => {
@@ -23,6 +25,7 @@
         x.classList.toggle("sure", st.sure === x.dataset.n);
         x.classList.remove("bad");
       });
+      c._auto = st.sure ? readAutoErased(c, st.autoErased) : undefined;
       const big = c.querySelector(".big");
       if (st.value !== null) {
         c.classList.toggle("fixed", !!st.value);
@@ -38,6 +41,7 @@
     markConflicts();
   }
   function clearUndo() {
+    dismissAutoRestore();
     undoStack = [];
     undoBtn.disabled = true;
   }
@@ -55,34 +59,35 @@
   // 盤を操作したら、出ている「自動で消した候補を戻しますか？」は「戻さない」として閉じる
   const act0 = act;
   act = recorded(function (...a) {
-    if (autoPending) { autoConfirm.hidden = true; autoPending = null; }
+    dismissAutoRestore();
     return act0.apply(this, a);
   });
   // 確定候補をやめたとき: 確定したときに自動で消した候補を戻すかどうかを聞く
   const autoConfirm = document.getElementById("auto-confirm");
   let autoPending = null;
-  function askAutoRestore(cell, list, all) {
-    autoPending = { cell, list, all };
+  function dismissAutoRestore() {
+    autoConfirm.hidden = true;
+    autoPending = null;
+  }
+  function askAutoRestore(list) {
+    autoPending = list;
     document.getElementById("auto-confirm-msg").textContent = `確定をやめた「${list[0].s.dataset.n}」について、自動で消した候補（${list.length}個）を戻しますか？`;
     autoConfirm.hidden = false;
   }
-  document.getElementById("auto-no").addEventListener("click", () => { autoConfirm.hidden = true; autoPending = null; });
+  document.getElementById("auto-no").addEventListener("click", dismissAutoRestore);
   // キャンセル: 確定をやめる操作そのものを取り消し、確定候補に戻す
   document.getElementById("auto-cancel").addEventListener("click", () => {
-    autoConfirm.hidden = true;
-    const p = autoPending;
-    autoPending = null;
-    if (!p || !undoStack.length) return;
+    const pending = autoPending;
+    dismissAutoRestore();
+    if (!pending || !undoStack.length) return;
     restore(undoStack.pop());
     undoBtn.disabled = undoStack.length === 0;
-    p.cell._auto = p.all;
   });
   document.getElementById("auto-yes").addEventListener("click", recorded(() => {
-    autoConfirm.hidden = true;
-    const p = autoPending;
-    autoPending = null;
-    if (!p || board.dataset.mode !== "solve") return;
-    for (const e of p.list) {
+    const pending = autoPending;
+    dismissAutoRestore();
+    if (!pending || board.dataset.mode !== "solve") return;
+    for (const e of pending) {
       const o = e.s.closest(".cell");
       // まだ消えていて、そのマスが確定していないものだけ、確定する前の状態（候補の青も含めて）に戻す
       if (!e.s.classList.contains("off") || o.dataset.value || o.classList.contains("tent")) continue;
@@ -113,7 +118,11 @@
       : `${r + 1}行${c + 1}列には、復活できる候補はありません。`;
   });
   document.getElementById("pad-revive").addEventListener("click", () => reviveCell(sel));
-  runTap = recorded(runTap);
+  const runTap0 = runTap;
+  runTap = recorded(function (...a) {
+    dismissAutoRestore();
+    return runTap0.apply(this, a);
+  });
   // 隠し機能: Ctrl+Shift+Alt+Delete（Backspace でも可）で、問題の数字と確定候補をすべてトリプルクリックしたのと同じ消し込みを一度に行う
   // （消すだけで、戻すことはしない。「戻る」1回で元に戻せる）
   const eliminateAll = recorded(() => {

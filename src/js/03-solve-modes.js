@@ -241,10 +241,17 @@
   });
   document.getElementById("reset-yes").addEventListener("click", () => {
     confirmBox.hidden = true;
+    // 回答スタートを押さずに閉じても、リセット前の自動保存を復元しない。
+    // 完成形からのリセットなどでは、別の問題の自動保存は残す。
+    try {
+      const saved = JSON.parse(localStorage.getItem(CUR_KEY) || "null");
+      if (saved?.givens === givensRowOrder()) clearAutoSave();
+    } catch (e) {}
     showReady(currentCount);
     board.querySelectorAll(".cand").forEach((s) => s.classList.remove("pick", "sure", "bad", "shadow", "off", "hint", "pair"));
     board.querySelectorAll(".cell").forEach((c) => {
       c.classList.remove("tent", "tent-bad", "tent-off");
+      delete c._auto;
       if (!c.classList.contains("fixed")) c.querySelector(".big").textContent = "";
     });
     markConflicts();
