@@ -549,6 +549,11 @@
     renderTut();
     document.getElementById("tut-next").focus();
   }
+  // ガイドを閉じたら（閉じる・はじめる・使ってみる・見本の写真など、どの閉じ方でも）動画を止めて最初に戻す
+  new MutationObserver(() => {
+    if (!tutEl.hidden) return;
+    tutEl.querySelectorAll("video").forEach((v) => { v.pause(); try { v.currentTime = 0; } catch (e) { /* 読み込み前 */ } });
+  }).observe(tutEl, { attributes: true, attributeFilter: ["hidden"] });
   function closeTutorial() {
     tutEl.hidden = true;
     try {
