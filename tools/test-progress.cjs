@@ -2,10 +2,12 @@
 // python3 tools/build.py && node tools/test-progress.cjs
 const assert = require('node:assert/strict');
 const path = require('node:path');
-const { pathToFileURL } = require('node:url');
+const { readFileSync } = require('node:fs');
+const { createServer } = require('node:http');
+const { once } = require('node:events');
 const { chromium } = require('playwright');
 
-const app = pathToFileURL(path.join(__dirname, '..', 'index.html')).href;
+let app;
 const givens = '530070000600195000098000060800060003400803001700020006060000280000419005000080079';
 const cell = i => `#board .cell[data-row="${Math.floor(i / 9)}"][data-col="${i % 9}"]`;
 const digit = i => `${cell(i)} .cand[data-n="4"]`;
@@ -14,7 +16,8 @@ async function mode(page, expected) {
   await page.waitForFunction(m => document.getElementById('board').dataset.mode === m, expected);
 }
 async function visit(page) {
-  await page.goto(app, { waitUntil: 'domcontentloaded' });
+  if (page.url() === app) await page.reload({ waitUntil: 'domcontentloaded' });
+  else await page.goto(app, { waitUntil: 'domcontentloaded' });
   await page.locator('#splash').evaluate(e => { if (!e.hidden) e.click(); });
 }
 async function start(page) {
@@ -84,7 +87,7 @@ async function checkRestore(page, fromFile) {
     const file = await (await download).path();
     await page.click('#home-btn');
     await page.click('#go-solve');
-    await page.locator('#progress-file').setInputFiles({ name: '回答中.json', mimeType: 'application/json', buffer: require('node:fs').readFileSync(file) });
+    await page.locator('#progress-file').setInputFiles({ name: '回答中.json', mimeType: 'application/json', buffer: readFileSync(file) });
   } else {
     await visit(page);
   }
@@ -134,17 +137,28 @@ async function checkOverlap(page, first, last, reload) {
 }
 
 (async () => {
-  const browser = await chromium.launch();
+  // file: の保存領域はブラウザ依存。公開版と同じ HTTP オリジンで、実際の保存・再読み込みを試す。
+  const html = readFileSync(path.join(__dirname, '..', 'index.html'));
+  const server = createServer((req, res) => {
+    if (req.url !== '/') return res.writeHead(404).end();
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(html);
+  });
   try {
-    for (const check of [checkReset, p => checkRestore(p, false), p => checkRestore(p, true),
-      p => checkOverlap(p, 2, 22, true), p => checkOverlap(p, 22, 2, false)]) {
-      const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
-      await context.addInitScript(() => {
-        localStorage.setItem('sudoku-tutorial-hide', '1');
-        localStorage.setItem('sudoku-autoerase', '1');
-      });
-      try { await check(await context.newPage()); }
-      finally { await context.close(); }
-    }
-  } finally { await browser.close(); }
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    app = `http://127.0.0.1:${server.address().port}/`;
+    const browser = await chromium.launch();
+    try {
+      for (const check of [checkReset, p => checkRestore(p, false), p => checkRestore(p, true),
+        p => checkOverlap(p, 2, 22, true), p => checkOverlap(p, 22, 2, false)]) {
+        const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, serviceWorkers: 'block' });
+        await context.addInitScript(() => {
+          localStorage.setItem('sudoku-tutorial-hide', '1');
+          localStorage.setItem('sudoku-autoerase', '1');
+        });
+        try { await check(await context.newPage()); }
+        finally { await context.close(); }
+      }
+    } finally { await browser.close(); }
+  } finally { server.close(); }
 })().catch(err => { console.error(err); process.exitCode = 1; });
