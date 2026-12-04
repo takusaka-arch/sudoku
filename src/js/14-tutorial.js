@@ -22,7 +22,7 @@
       ["🎬", "ふり返る・送る", ["解いた順に再生する・動画に保存する", "LINEなどで友だちに問題を送る"]],
     ] },
     { part: 0, title: "使い方ガイド", text: "使い方を、実際に試しながら説明します。どこから見ますか？", pick: true },
-    { part: 0, title: "動画で見る", text: "使い方を動画で説明しています。（音が出ます）。", videos: true },
+    { part: 0, title: "動画で見る", titleNote: "（音が出ます）", text: "", videos: true },
     { title: "1. 問題を登録する", text: `初級編（7ステップ）です。\n\n最初の画面の「問題を作る・登録する」から、次のどれかで問題を入れます。\n・自分で作る：数字を手で入力する（写真から読み取ることもできます）\n・自動で作る：レベルと問題の数字の数（17〜25個）を選ぶと新しい問題ができます。20個以下の問題は、アプリを開いている間に裏で作り置きします\n・問題ファイルを読み込む\n\n手で入力するときは、小さな数字を${TAP}すると問題の数字になります。全部入れたら「問題登録完了」→「回答スタート」です。答えがない問題や、答えが2つ以上ある問題は登録できません。`, part: 1,
       cells: [0], register: true, target: [0, "3"], ask: `下のマスの「3」を${TAP}して、問題の数字として入れてみてください。`,
       goal: (d) => d.cell(0).dataset.value === "3", ok: "できました！ 問題の数字が入りました。" },
@@ -93,8 +93,12 @@
     const same = tutSteps.filter((x) => x.part === st.part);
     document.getElementById("tut-step").textContent = st.part === 0 ? "" : `${["", "初級編", "中級編", "上級編"][st.part]}　${same.indexOf(st) + 1} / ${same.length}`;
     closeTutMenu();
-    document.getElementById("tut-title").textContent = st.title;
-    document.getElementById("tut-text").textContent = st.text;
+    const tTitle = document.getElementById("tut-title");
+    tTitle.textContent = st.title;
+    if (st.titleNote) { const sm = document.createElement("small"); sm.className = "tut-title-note"; sm.textContent = st.titleNote; tTitle.appendChild(sm); }
+    const tText = document.getElementById("tut-text");
+    tText.textContent = st.text;
+    tText.hidden = !st.text;
     document.getElementById("tut-prev").disabled = tutIdx === 0;
     document.getElementById("tut-next").textContent = st.last ? "はじめる" : "次へ";
     document.getElementById("tut-next").hidden = !!st.fork;
@@ -145,7 +149,7 @@
       box.className = "gen-levels tut-pick";
       const vb = document.createElement("button");
       vb.type = "button";
-      vb.innerHTML = `動画で見る<small>使い方を動画で説明しています。（音が出ます）。</small>`;
+      vb.innerHTML = `動画で見る<small>（音が出ます）</small>`;
       vb.addEventListener("click", () => { tutIdx = tutSteps.findIndex((x) => x.videos); renderTut(); });
       box.appendChild(vb);
       for (const [part, name, desc] of [[1, "初級編", "メニューで操作する基本（7ステップ）"], [2, "中級編", "タップの回数で速く操作する・ヒント・保存など"], [3, "上級編", "仮定モード・81桁の盤面データ・LINEなどで送る"]]) {
@@ -157,7 +161,7 @@
       }
       tutDemo.appendChild(box);
     }
-    // 解説動画（第1編〜第3編）: guide/ フォルダの mp4 をその場で再生する
+    // 解説動画（はじめに・第1編〜第3編）: 上のタブで切り替えて、同じ場所で guide/ フォルダの mp4 を再生する
     if (st.videos) {
       const box = document.createElement("div");
       box.className = "tut-videos";
@@ -167,76 +171,86 @@
       vnote.textContent = "動画を見るには、インターネットにつながっている必要があります。";
       vnote.hidden = navigator.onLine !== false;
       box.appendChild(vnote);
-      const videoList = [["guide/guide-0.mp4", "はじめに"], ["guide/guide-1.mp4", "第1編　問題作成編"], ["guide/guide-2.mp4", "第2編　問題挑戦編"], ["guide/guide-3.mp4", "第3編　便利な使い方"]];
-      const players = [];
-      videoList.forEach(([src, name], vi) => {
-        const h = document.createElement("p");
-        h.className = "tut-video-h";
-        h.textContent = name;
-        const wrap = document.createElement("div");
-        wrap.className = "tut-player";
-        const v = document.createElement("video");
-        v.className = "tut-video";
-        v.src = src;
-        v.preload = "metadata";
-        v.playsInline = true;
-        v.addEventListener("error", () => { vnote.hidden = false; });
-        // 自前のコントロール（標準のものは白い動画の上で見づらいので、黒いバーに白いボタンで作る）
-        const bar = document.createElement("div");
-        bar.className = "tv-bar";
-        const mkBtn = (label, aria) => {
-          const b = document.createElement("button");
-          b.type = "button"; b.className = "tv-btn"; b.textContent = label; b.setAttribute("aria-label", aria);
-          return b;
-        };
-        const bPlay = mkBtn("▶", "再生・一時停止");
-        const bBack = mkBtn("10秒戻る", "10秒戻る");
-        const bFwd = mkBtn("10秒進む", "10秒進む");
-        const seek = document.createElement("input");
-        seek.type = "range"; seek.className = "tv-seek"; seek.min = "0"; seek.max = "1000"; seek.value = "0";
-        seek.setAttribute("aria-label", "再生位置");
-        const time = document.createElement("span");
-        time.className = "tv-time"; time.textContent = "0:00 / 0:00";
-        bar.append(bPlay, bBack, bFwd, seek, time);
-        // 再生が終わったときに出すパネル
-        const end = document.createElement("div");
-        end.className = "tv-end"; end.hidden = true;
-        const bAgain = mkBtn("もう一度この動画を再生する", "もう一度この動画を再生する");
-        bAgain.className = "tv-end-btn";
-        end.append(bAgain);
-        let bNext = null;
-        if (vi < videoList.length - 1) {
-          bNext = mkBtn("次の動画を再生する", "次の動画を再生する");
-          bNext.className = "tv-end-btn";
-          end.append(bNext);
-        }
-        wrap.append(v, bar, end);
-        box.append(h, wrap);
-        players.push({ v, wrap });
-        const fmt = (s) => { s = Math.max(0, Math.floor(s || 0)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
-        const sync = () => { bPlay.textContent = (v.paused || v.ended) ? "▶" : "⏸"; };
-        const play = () => { end.hidden = true; v.play(); };
-        bPlay.addEventListener("click", () => { if (v.paused || v.ended) play(); else v.pause(); });
-        v.addEventListener("click", () => { if (v.paused || v.ended) play(); else v.pause(); });
-        bBack.addEventListener("click", () => { v.currentTime = Math.max(0, v.currentTime - 10); });
-        bFwd.addEventListener("click", () => { if (v.duration) v.currentTime = Math.min(v.duration, v.currentTime + 10); });
-        v.addEventListener("loadedmetadata", () => { time.textContent = "0:00 / " + fmt(v.duration); });
-        v.addEventListener("timeupdate", () => {
-          if (v.duration) seek.value = String(Math.round(v.currentTime / v.duration * 1000));
-          time.textContent = fmt(v.currentTime) + " / " + fmt(v.duration);
-        });
-        seek.addEventListener("input", () => { if (v.duration) v.currentTime = Number(seek.value) / 1000 * v.duration; });
-        v.addEventListener("play", sync);
-        v.addEventListener("pause", sync);
-        v.addEventListener("ended", () => { sync(); end.hidden = false; });
-        bAgain.addEventListener("click", () => { end.hidden = true; v.currentTime = 0; v.play(); });
-        if (bNext) bNext.addEventListener("click", () => {
-          end.hidden = true; v.pause();
-          const nx = players[vi + 1];
-          nx.wrap.scrollIntoView({ behavior: "smooth", block: "center" });
-          nx.v.play();
-        });
+      const videoList = [["guide/guide-0.mp4", "はじめに"], ["guide/guide-1.mp4", "問題作成編"], ["guide/guide-2.mp4", "問題挑戦編"], ["guide/guide-3.mp4", "便利な使い方"]];
+      let cur = 0;
+      // 切り替えのタブ
+      const tabs = document.createElement("div");
+      tabs.className = "tv-tabs";
+      tabs.setAttribute("role", "tablist");
+      const tabBtns = videoList.map(([, name], vi) => {
+        const t = document.createElement("button");
+        t.type = "button"; t.className = "tv-tab"; t.textContent = name;
+        t.setAttribute("role", "tab");
+        t.addEventListener("click", () => { if (vi !== cur) select(vi, false); });
+        tabs.appendChild(t);
+        return t;
       });
+      const wrap = document.createElement("div");
+      wrap.className = "tut-player";
+      const v = document.createElement("video");
+      v.className = "tut-video";
+      v.preload = "metadata";
+      v.playsInline = true;
+      v.addEventListener("error", () => { vnote.hidden = false; });
+      // 自前のコントロール（標準のものは白い動画の上で見づらいので、黒いバーに白いボタンで作る）
+      const bar = document.createElement("div");
+      bar.className = "tv-bar";
+      const mkBtn = (label, aria) => {
+        const b = document.createElement("button");
+        b.type = "button"; b.className = "tv-btn"; b.textContent = label; b.setAttribute("aria-label", aria);
+        return b;
+      };
+      const bPlay = mkBtn("▶", "再生・一時停止");
+      const bBack = mkBtn("10秒戻る", "10秒戻る");
+      const bFwd = mkBtn("10秒進む", "10秒進む");
+      const seek = document.createElement("input");
+      seek.type = "range"; seek.className = "tv-seek"; seek.min = "0"; seek.max = "1000"; seek.value = "0";
+      seek.setAttribute("aria-label", "再生位置");
+      const time = document.createElement("span");
+      time.className = "tv-time"; time.textContent = "0:00 / 0:00";
+      bar.append(bPlay, bBack, bFwd, seek, time);
+      // 再生が終わったときに出すパネル
+      const end = document.createElement("div");
+      end.className = "tv-end"; end.hidden = true;
+      const bAgain = mkBtn("もう一度この動画を再生する", "もう一度この動画を再生する");
+      bAgain.className = "tv-end-btn";
+      const bNext = mkBtn("次の動画を再生する", "次の動画を再生する");
+      bNext.className = "tv-end-btn";
+      end.append(bAgain, bNext);
+      wrap.append(v, bar, end);
+      box.append(tabs, wrap);
+      const fmt = (s) => { s = Math.max(0, Math.floor(s || 0)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
+      const sync = () => { bPlay.textContent = (v.paused || v.ended) ? "▶" : "⏸"; };
+      const play = () => { end.hidden = true; v.play(); };
+      // 動画を切り替える（autoplay: 「次の動画を再生する」から来たときはすぐ再生する）
+      function select(vi, autoplay) {
+        cur = vi;
+        tabBtns.forEach((t, i) => { t.classList.toggle("on", i === vi); t.setAttribute("aria-selected", i === vi ? "true" : "false"); });
+        end.hidden = true;
+        bNext.hidden = vi >= videoList.length - 1;
+        v.pause();
+        v.src = videoList[vi][0];
+        seek.value = "0";
+        time.textContent = "0:00 / 0:00";
+        sync();
+        if (autoplay) v.play();
+      }
+      bPlay.addEventListener("click", () => { if (v.paused || v.ended) play(); else v.pause(); });
+      v.addEventListener("click", () => { if (v.paused || v.ended) play(); else v.pause(); });
+      bBack.addEventListener("click", () => { v.currentTime = Math.max(0, v.currentTime - 10); });
+      bFwd.addEventListener("click", () => { if (v.duration) v.currentTime = Math.min(v.duration, v.currentTime + 10); });
+      v.addEventListener("loadedmetadata", () => { time.textContent = "0:00 / " + fmt(v.duration); });
+      v.addEventListener("timeupdate", () => {
+        if (v.duration) seek.value = String(Math.round(v.currentTime / v.duration * 1000));
+        time.textContent = fmt(v.currentTime) + " / " + fmt(v.duration);
+      });
+      seek.addEventListener("input", () => { if (v.duration) v.currentTime = Number(seek.value) / 1000 * v.duration; });
+      v.addEventListener("play", sync);
+      v.addEventListener("pause", sync);
+      v.addEventListener("ended", () => { sync(); end.hidden = false; });
+      bAgain.addEventListener("click", () => { end.hidden = true; v.currentTime = 0; v.play(); });
+      bNext.addEventListener("click", () => { if (cur < videoList.length - 1) select(cur + 1, true); });
+      select(0, false);
       tutDemo.appendChild(box);
     }
     if (st.toAdv) {
