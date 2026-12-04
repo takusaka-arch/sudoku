@@ -31,3 +31,6 @@ jobs:
         run: node tools/test-contradiction.cjs
       - name: ヒントメニューとエンジンの比べ合わせ
         run: node tools/test-hints.cjs
+      # 使い方ガイドの文言・ボタン一覧・操作が、アプリの本当の画面と合っているか（動画は撮ったときから文言が変わったら注意を出す）
+      - name: 使い方ガイドとアプリの食い違い
+        run: node tools/test-guide.cjs
