@@ -361,6 +361,8 @@
     const contours = new cv.MatVector(), hier = new cv.Mat();
     try {
       cv.cvtColor(src, gray, cv.COLOR_RGBA2GRAY);
+      // 背景が黒い画面（白い罫線）は白黒を反対にして、白い紙の写真と同じように外枠を探す
+      if (cv.mean(gray)[0] < 110) cv.bitwise_not(gray, gray);
       cv.GaussianBlur(gray, gray, new cv.Size(5, 5), 0);
       cv.adaptiveThreshold(gray, bin, 255, cv.ADAPTIVE_THRESH_GAUSSIAN_C, cv.THRESH_BINARY_INV, 11, 2);
       cv.findContours(bin, contours, hier, cv.RETR_EXTERNAL, cv.CHAIN_APPROX_SIMPLE);
@@ -618,17 +620,31 @@
       const px = sctx.getImageData(0, 0, src.width, src.height).data;
       const H = homography(corners.map(([x, y]) => [x * k, y * k]));
       const N = 900, CS = N / 9, P = 45, NP = N + 2 * P;
+      // 黒い背景に白い数字の画面（ダークモードのアプリのスクリーンショットなど）は、
+      // 白黒を反対にして、白い紙に黒い数字と同じように読む
+      let invert = false;
       const toGray = (sx, sy) => {
         const xi = Math.min(src.width - 1, Math.max(0, Math.round(sx)));
         const yi = Math.min(src.height - 1, Math.max(0, Math.round(sy)));
         const o = (yi * src.width + xi) * 4;
-        return 0.299 * px[o] + 0.587 * px[o + 1] + 0.114 * px[o + 2];
+        const v = 0.299 * px[o] + 0.587 * px[o + 1] + 0.114 * px[o + 2];
+        return invert ? 255 - v : v;
       };
       // まず四隅の外側に少し余白を付けてまっすぐにし、紙が波打って曲がった罫線を1本ずつたどる
       const wide = new Uint8Array(NP * NP);
       for (let j = 0; j < NP; j++) for (let i = 0; i < NP; i++) {
         const [sx, sy] = H((i - P + 0.5) / N, (j - P + 0.5) / N);
         wide[j * NP + i] = toGray(sx, sy);
+      }
+      // 盤の中の濃さのまん中（中央値）が暗ければ、背景が黒い画面とみなす
+      {
+        const inner = [];
+        for (let j = P; j < P + N; j += 3) for (let i = P; i < P + N; i += 3) inner.push(wide[j * NP + i]);
+        inner.sort((a, b) => a - b);
+        if (inner[inner.length >> 1] < 110) {
+          invert = true;
+          for (let i = 0; i < NP * NP; i++) wide[i] = 255 - wide[i];
+        }
       }
       const wthr = otsu(wide);
       const wbin = new Uint8Array(NP * NP);
@@ -723,8 +739,16 @@
           if (x < bx0) bx0 = x; if (x > bx1) bx1 = x;
           if (y < by0) by0 = y; if (y > by1) by1 = y;
         }
-        if (n < WW * WW * 0.02 || by1 - by0 < CS * 0.25) continue;
         const bw = bx1 - bx0 + 1, bh = by1 - by0 + 1;
+        // 数字がマスに比べて小さい盤（スマホアプリの画面など）も読む（ver.299）。
+        // ふつうの大きさ（高さがマスの25%以上）はそのまま。小さいもの（12%以上）は、
+        // 候補の小さなメモ書き（マスの隅に寄る）を拾わないよう、マスのまん中にあるものだけ
+        if (bh < CS * 0.12 || n < bw * bh * 0.15 || n < 20) continue;
+        const small = bh < CS * 0.25;
+        if (small) {
+          const mx = (bx0 + bx1) / 2 - WW / 2, my = (by0 + by1) / 2 - WW / 2;
+          if (Math.abs(mx) > CS * 0.2 || Math.abs(my) > CS * 0.2) continue;
+        } else if (n < WW * WW * 0.02) continue;
         const dig = document.createElement("canvas");
         dig.width = bw; dig.height = bh;
         const dctx = dig.getContext("2d");
@@ -743,7 +767,13 @@
         inkVals.sort((a, b) => a - b);
         const paper = region[Math.floor(region.length * 0.85)];
         const contrast = paper - inkVals[Math.floor(inkVals.length / 2)];
-        jobs.push({ r, c, dig, bw, bh, contrast });
+        jobs.push({ r, c, dig, bw, bh, contrast, small });
+      }
+      // 小さい字は、盤のほかの数字と比べてもはっきり小さければ（大きな数字の横の候補メモなど）読まない
+      if (jobs.some((j) => j.small)) {
+        const hs = jobs.map((j) => j.bh).sort((a, b) => a - b);
+        const medH = hs[hs.length >> 1];
+        for (let i = jobs.length - 1; i >= 0; i--) if (jobs[i].small && jobs[i].bh < medH * 0.6) jobs.splice(i, 1);
       }
       // 薄い鉛筆メモなどを拾わないよう、コントラストの弱いマスを空きマス扱いにする。
       // 盤全体が薄い（全部鉛筆書きなど）場合は、基準を全体の濃さに合わせて緩める
