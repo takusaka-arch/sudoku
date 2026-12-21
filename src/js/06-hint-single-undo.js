@@ -48,14 +48,47 @@
   // 盤を変える操作を包み、変化があったときだけ前の状態を記録する
   const recorded = (fn) => function (...args) {
     const before = snapshot();
+    dismissLive();
     const res = fn.apply(this, args);
-    if (JSON.stringify(before) !== JSON.stringify(snapshot())) {
+    const after = snapshot();
+    if (JSON.stringify(before) !== JSON.stringify(after)) {
       undoStack.push(before);
       if (undoStack.length > 500) undoStack.shift();
       undoBtn.disabled = false;
+      liveCheck(before, after);
     }
     return res;
   };
+  // 間違いのリアルタイムチェック：操作の前と後を比べ、新しくできた間違いだけをポップアップで知らせる
+  // （確定候補が正解と違う／確定していないマスで正解の数字を候補から消した。答えが1つに決まる問題で、仮定中でないときだけ）
+  const liveAlert = document.getElementById("live-alert");
+  function dismissLive() { liveAlert.hidden = true; }
+  function liveErrors(snap, sure, off) {
+    const cells = [...board.querySelectorAll(".cell")], out = [];
+    snap.forEach((st, k) => {
+      if (st.value === null) return;
+      const c = cells[k], i = +c.dataset.row * 9 + +c.dataset.col, d = solution.sol[i];
+      if (st.sure) { if (sure && st.sure !== d) out.push({ key: `s${i}:${st.sure}`, kind: "sure", r: +c.dataset.row, c: +c.dataset.col, d: st.sure }); }
+      else if (off && st.off.includes(d)) out.push({ key: `o${i}:${d}`, kind: "off", r: +c.dataset.row, c: +c.dataset.col, d });
+    });
+    return out;
+  }
+  function liveCheck(before, after) {
+    const sure = liveOn(LIVE_SURE_KEY), off = liveOn(LIVE_OFF_KEY);
+    if ((!sure && !off) || board.dataset.mode !== "solve" || assume || !solution || solution.n !== 1 || !solution.sol) return;
+    const old = new Set(liveErrors(before, sure, off).map((e) => e.key));
+    const errs = liveErrors(after, sure, off).filter((e) => !old.has(e.key));
+    if (!errs.length) return;
+    const pos = (e) => `${e.r + 1}行${e.c + 1}列`;
+    const ss = errs.filter((e) => e.kind === "sure"), os = errs.filter((e) => e.kind === "off");
+    const lines = [];
+    if (ss.length) lines.push("確定候補の間違い：" + ss.map((e) => `${pos(e)}の「${e.d}」`).join("、") + "は正解ではありません。");
+    if (os.length) lines.push("候補の消し間違い：" + os.map((e) => `${pos(e)}の「${e.d}」`).join("、") + "は正解なので、消してはいけない候補です。");
+    document.getElementById("live-alert-msg").textContent = lines.join("\n");
+    liveAlert.hidden = false;
+  }
+  document.getElementById("live-ok").addEventListener("click", dismissLive);
+  document.getElementById("live-undo").addEventListener("click", () => { dismissLive(); undo(); });
   // 盤を操作したら、出ている「自動で消した候補を戻しますか？」は「戻さない」として閉じる（「間違いの前まで戻りますか？」も閉じる）
   const act0 = act;
   act = recorded(function (...a) {
@@ -237,6 +270,7 @@
       return;
     }
     dismissRewind();
+    dismissLive();
     restore(undoStack.pop());
     undoBtn.disabled = undoStack.length === 0;
   }

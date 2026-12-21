@@ -148,6 +148,15 @@
     setAuto.addEventListener("change", () => {
       try { if (setAuto.checked) localStorage.setItem(AUTOERASE_KEY, "1"); else localStorage.removeItem(AUTOERASE_KEY); } catch (e) {}
     });
+    // 間違いのリアルタイムチェック（2つのチェック。どちらもデフォルトはオフ）
+    for (const [id, key] of [["set-live-sure", LIVE_SURE_KEY], ["set-live-off", LIVE_OFF_KEY]]) {
+      const box = document.getElementById(id);
+      box.checked = liveOn(key);
+      document.getElementById("go-settings").addEventListener("click", () => { box.checked = liveOn(key); });
+      box.addEventListener("change", () => {
+        try { if (box.checked) localStorage.setItem(key, "1"); else localStorage.removeItem(key); } catch (e) {}
+      });
+    }
     document.getElementById("style-set").addEventListener("change", (e) => {
       if (e.target.name !== "set-style") return;
       try { localStorage.setItem(STYLE_KEY, e.target.value); } catch (err) {}
