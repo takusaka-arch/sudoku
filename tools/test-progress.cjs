@@ -136,6 +136,43 @@ async function checkOverlap(page, first, last, reload) {
   console.log(`合格: 確定候補の重なり（${first === 2 ? '先に確定した方から解除' : '後に確定した方から解除'}${reload ? '、途中で再起動' : ''}）`);
 }
 
+// 答え合わせで間違いがあると「間違いの前まで戻りますか？」と聞き、はいで最初の間違い（今残っているもの）の前まで戻す。
+async function checkRewind(page) {
+  await start(page);
+  const put = async (i, n) => { await press(page, `${cell(i)} .cand[data-n="${n}"]`, 2); await hasClass(page, cell(i), 'tent', true); };
+  await put(2, 4);                 // 正しい
+  await put(3, 2);                 // 間違い。すぐ外して直すので、戻る先には数えない
+  await press(page, `${cell(3)} .big`, 2);
+  await page.locator('#auto-confirm').waitFor();
+  await page.click('#auto-no');
+  await hasClass(page, cell(3), 'tent', false);
+  await put(3, 6);                 // 正しい
+  await put(5, 8);                 // 正しい
+  await put(6, 1);                 // 最初の（残っている）間違い（正解は 9）
+  await put(11, 2);                // 正しい
+  await put(10, 8);                // 間違い（正解は 7）
+  await page.click('#check');
+  await page.locator('#rewind-confirm').waitFor();
+  assert.match(await page.textContent('#rewind-confirm-msg'), /1行7列の 1/);
+  await page.click('#rewind-no');
+  assert.equal(await page.locator('#rewind-confirm').isHidden(), true);
+  await hasClass(page, cell(6), 'tent', true);
+  await page.click('#check');
+  await page.locator('#rewind-confirm').waitFor();
+  await page.click('#rewind-yes');
+  for (const i of [2, 3, 5]) await hasClass(page, cell(i), 'tent', true);
+  for (const i of [6, 10, 11]) await hasClass(page, cell(i), 'tent', false);
+  assert.equal(await page.textContent(`${cell(3)} .big`), '6');
+  assert.match(await page.textContent('#work-msg'), /1行7列の 1）を入れる前まで/);
+  // 戻した後も「1手戻す」で、さらに前へ戻れる
+  await page.click('#undo');
+  await hasClass(page, cell(5), 'tent', false);
+  // 間違いがなければ聞かない
+  await page.click('#check');
+  assert.equal(await page.locator('#rewind-confirm').isHidden(), true);
+  console.log('合格: 答え合わせで間違いがあれば、最初の間違いの前まで戻れる');
+}
+
 (async () => {
   // file: の保存領域はブラウザ依存。公開版と同じ HTTP オリジンで、実際の保存・再読み込みを試す。
   const html = readFileSync(path.join(__dirname, '..', 'index.html'));
@@ -150,7 +187,7 @@ async function checkOverlap(page, first, last, reload) {
     const browser = await chromium.launch();
     try {
       for (const check of [checkReset, p => checkRestore(p, false), p => checkRestore(p, true),
-        p => checkOverlap(p, 2, 22, true), p => checkOverlap(p, 22, 2, false)]) {
+        p => checkOverlap(p, 2, 22, true), p => checkOverlap(p, 22, 2, false), checkRewind]) {
         const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, serviceWorkers: 'block' });
         await context.addInitScript(() => {
           localStorage.setItem('sudoku-tutorial-hide', '1');
