@@ -112,6 +112,7 @@
     workMsg.textContent = !total ? "答え合わせ：まだ確定したマスがありません。" + multi
       : wrong ? `答え合わせ：確定した${total}マスのうち、${wrong}マスが正解と違います（赤いマス）。` + multi
       : `答え合わせ：確定した${total}マスは、すべて正解です。` + multi;
+    if (wrong) askRewind();
   });
   function showReady(count) {
     sameNum = ""; applySame();
@@ -120,6 +121,7 @@
     board.removeAttribute("data-view-answer");
     document.getElementById("ans-confirm").hidden = true;
     document.getElementById("auto-confirm").hidden = true;
+    document.getElementById("rewind-confirm").hidden = true;
     document.getElementById("hint-gate").hidden = true;
     solution = solveGivens(cellsRC().map((c) => (c.classList.contains("given") && c.dataset.value) || "0").join(""));
     document.getElementById("trial").hidden = true;

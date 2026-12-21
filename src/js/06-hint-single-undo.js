@@ -56,10 +56,11 @@
     }
     return res;
   };
-  // 盤を操作したら、出ている「自動で消した候補を戻しますか？」は「戻さない」として閉じる
+  // 盤を操作したら、出ている「自動で消した候補を戻しますか？」は「戻さない」として閉じる（「間違いの前まで戻りますか？」も閉じる）
   const act0 = act;
   act = recorded(function (...a) {
     dismissAutoRestore();
+    dismissRewind();
     return act0.apply(this, a);
   });
   // 確定候補をやめたとき: 確定したときに自動で消した候補を戻すかどうかを聞く
@@ -137,6 +138,7 @@
   const runTap0 = runTap;
   runTap = recorded(function (...a) {
     dismissAutoRestore();
+    dismissRewind();
     return runTap0.apply(this, a);
   });
   // 隠し機能: Ctrl+Shift+Alt+Delete（Backspace でも可）で、問題の数字と確定候補をすべてトリプルクリックしたのと同じ消し込みを一度に行う
@@ -174,6 +176,59 @@
     verTaps = 0;
     eliminateAll();
   });
+  // 答え合わせで間違いがあったとき：「間違いの前まで戻りますか？」と聞き、はいなら最初の間違いを入れる前の状態に戻す。
+  // 最初の間違い = 今の盤にある間違い（正解と違う確定候補）のうち、いちばん早く入れたもの。
+  // （途中で入れて、もう直した間違いは数えない。「1手戻す」の記録をさかのぼって、そのマスにその数字が入り続けている最初の状態を探す）
+  const rewindConfirm = document.getElementById("rewind-confirm");
+  let rewindTo = null;
+  function dismissRewind() {
+    rewindConfirm.hidden = true;
+    rewindTo = null;
+  }
+  function findRewind() {
+    if (!solution || !solution.sol) return null;
+    const cells = [...board.querySelectorAll(".cell")];
+    const states = [...undoStack, snapshot()];
+    const now = states[states.length - 1];
+    let best = null;
+    now.forEach((st, k) => {
+      const c = cells[k], d = st.sure;
+      if (!d || !c.classList.contains("tent") || solution.sol[+c.dataset.row * 9 + +c.dataset.col] === d) return;
+      let j = states.length - 1;
+      while (j > 0 && states[j - 1][k].sure === d) j--;
+      if (!best || j < best.j) best = { j, r: +c.dataset.row, c: +c.dataset.col, d };
+    });
+    return best;
+  }
+  function askRewind() {
+    dismissRewind();
+    const p = findRewind();
+    if (!p) return;
+    if (p.j === 0) {
+      workMsg.textContent += `最初の間違い（${p.r + 1}行${p.c + 1}列の ${p.d}）は「1手戻す」の記録より前に入れたため、その前までは戻れません。`;
+      return;
+    }
+    rewindTo = p;
+    document.getElementById("rewind-confirm-msg").textContent = `間違いの前まで戻りますか？（最初の間違いは ${p.r + 1}行${p.c + 1}列の ${p.d} です。そのあとの操作は取り消され、「1手戻す」でも元に戻せません）`;
+    rewindConfirm.hidden = false;
+  }
+  document.getElementById("rewind-no").addEventListener("click", () => {
+    dismissRewind();
+    document.getElementById("check").focus({ preventScroll: true });
+  });
+  document.getElementById("rewind-yes").addEventListener("click", () => {
+    const p = rewindTo;
+    dismissRewind();
+    if (!p || board.dataset.mode !== "solve" || assume || p.j > undoStack.length) return;
+    flushTap();
+    const steps = undoStack.length - (p.j - 1);
+    restore(undoStack[p.j - 1]);
+    undoStack.length = p.j - 1;
+    undoBtn.disabled = undoStack.length === 0;
+    renderPad();
+    workMsg.classList.remove("err");
+    workMsg.textContent = `最初の間違い（${p.r + 1}行${p.c + 1}列の ${p.d}）を入れる前まで、${steps}手戻しました。`;
+  });
   function undo() {
     if (!["register", "solve"].includes(board.dataset.mode) || !undoStack.length) return;
     flushTap();
@@ -181,6 +236,7 @@
       assumeWarn("仮定より前には「1手戻す」で戻れません。「仮定前に戻る」を使ってください。", true);
       return;
     }
+    dismissRewind();
     restore(undoStack.pop());
     undoBtn.disabled = undoStack.length === 0;
   }
