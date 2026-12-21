@@ -122,6 +122,7 @@
     document.getElementById("ans-confirm").hidden = true;
     document.getElementById("auto-confirm").hidden = true;
     document.getElementById("rewind-confirm").hidden = true;
+    document.getElementById("live-alert").hidden = true;
     document.getElementById("hint-gate").hidden = true;
     solution = solveGivens(cellsRC().map((c) => (c.classList.contains("given") && c.dataset.value) || "0").join(""));
     document.getElementById("trial").hidden = true;

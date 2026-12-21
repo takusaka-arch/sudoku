@@ -247,6 +247,7 @@ button#done:focus-visible, button#edit:focus-visible, button#reset:focus-visible
 .hint-menu .snap-item .snap-del { display: block; flex: none; font-size: 0.8rem; color: var(--muted); }
 .hint-menu .snap-empty { margin: 0; padding: 6px; font-size: 0.85rem; color: var(--muted); }
 .confirm p { margin: 0; flex: 1 1 100%; font-weight: 700; line-height: 1.5; }
+#live-alert-msg { white-space: pre-line; }
 .confirm button {
   font: 700 0.9rem var(--font-ui); padding: 5px 12px; border-radius: 4px; cursor: pointer;
   border: 2px solid var(--error); background: var(--paper); color: var(--error);

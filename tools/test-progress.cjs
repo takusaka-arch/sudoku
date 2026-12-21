@@ -173,6 +173,49 @@ async function checkRewind(page) {
   console.log('合格: 答え合わせで間違いがあれば、最初の間違いの前まで戻れる');
 }
 
+async function checkLive(page) {
+  await start(page);
+  const setLive = (sure, off) => page.evaluate(([a, b]) => {
+    for (const [k, on] of [['sudoku-live-sure', a], ['sudoku-live-off', b]]) on ? localStorage.setItem(k, '1') : localStorage.removeItem(k);
+  }, [sure, off]);
+  const alertShown = () => page.locator('#live-alert').isVisible();
+  const n = (i, d) => `${cell(i)} .cand[data-n="${d}"]`;
+  // 設定がオフ（デフォルト）なら、間違えても出さない
+  await press(page, n(2, 5), 2);
+  await hasClass(page, cell(2), 'tent', true);
+  assert.equal(await alertShown(), false, 'オフなのにアラートが出た');
+  await page.click('#undo');
+  await hasClass(page, cell(2), 'tent', false);
+  // 確定候補の間違い（1行3列の正解は4）
+  await setLive(true, true);
+  await press(page, n(2, 5), 2);
+  await page.locator('#live-alert').waitFor();
+  assert.match(await page.textContent('#live-alert-msg'), /確定候補の間違い：1行3列の「5」/);
+  await page.click('#live-undo');
+  await hasClass(page, cell(2), 'tent', false);
+  assert.equal(await alertShown(), false);
+  // 正しい確定候補なら出さない
+  await press(page, n(2, 4), 2);
+  await hasClass(page, cell(2), 'tent', true);
+  assert.equal(await alertShown(), false, '正しい確定候補でアラートが出た');
+  // 正解の候補を消した（1行4列の正解は6）
+  await press(page, n(3, 6), 3);
+  await hasClass(page, n(3, 6), 'off', true);
+  await page.locator('#live-alert').waitFor();
+  assert.match(await page.textContent('#live-alert-msg'), /候補の消し間違い：1行4列の「6」/);
+  await page.click('#live-ok');
+  assert.equal(await alertShown(), false);
+  // 消し間違いのチェックだけオフにすると、消し間違いでは出さず、確定候補の間違いでは出す
+  await setLive(true, false);
+  await press(page, n(5, 8), 3);
+  await hasClass(page, n(5, 8), 'off', true);
+  assert.equal(await alertShown(), false, 'オフにした消し間違いでアラートが出た');
+  await press(page, n(6, 1), 2);
+  await page.locator('#live-alert').waitFor();
+  assert.doesNotMatch(await page.textContent('#live-alert-msg'), /消し間違い/);
+  console.log('合格: 間違いのリアルタイムチェック（確定候補の間違い・候補の消し間違い）');
+}
+
 (async () => {
   // file: の保存領域はブラウザ依存。公開版と同じ HTTP オリジンで、実際の保存・再読み込みを試す。
   const html = readFileSync(path.join(__dirname, '..', 'index.html'));
@@ -187,7 +230,7 @@ async function checkRewind(page) {
     const browser = await chromium.launch();
     try {
       for (const check of [checkReset, p => checkRestore(p, false), p => checkRestore(p, true),
-        p => checkOverlap(p, 2, 22, true), p => checkOverlap(p, 22, 2, false), checkRewind]) {
+        p => checkOverlap(p, 2, 22, true), p => checkOverlap(p, 22, 2, false), checkRewind, checkLive]) {
         const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, serviceWorkers: 'block' });
         await context.addInitScript(() => {
           localStorage.setItem('sudoku-tutorial-hide', '1');

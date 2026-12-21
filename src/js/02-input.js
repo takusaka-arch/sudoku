@@ -104,6 +104,9 @@
   // 保存した状態に戻しても、タイマーは戻さず今のまま続ける（設定はなし）。ヒントを控えるレベル
   const HINTLIMIT_KEY = "sudoku-hintlimit";
   const hintLimit = () => { try { return Math.max(0, Math.min(MAX_LV, +localStorage.getItem(HINTLIMIT_KEY) || 0)); } catch (e) { return 0; } };
+  // 間違いのリアルタイムチェック（設定）：確定候補の間違い・正解の候補を消した間違いを、すぐポップアップで知らせる
+  const LIVE_SURE_KEY = "sudoku-live-sure", LIVE_OFF_KEY = "sudoku-live-off";
+  const liveOn = (key) => { try { return localStorage.getItem(key) === "1"; } catch (e) { return false; } };
   const autoErase = () => { try { return localStorage.getItem(AUTOERASE_KEY) === "1"; } catch (e) { return false; } };
   // 自動で消した候補の履歴は、保存できる行順の位置と青い候補だったかどうかで持つ。
   function readAutoErased(cell, data) {
